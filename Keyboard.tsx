@@ -1,0 +1,132 @@
+import { useState } from 'react';
+import type { ReactNode } from 'react';
+
+import { useHoldRepeat } from '../hooks/useHoldRepeat';
+import { useRemote } from '../hooks/RemoteContext';
+import { cx } from '../lib/cx';
+import { LAYOUTS, LAYOUT_ORDER, SYMBOL_ROWS } from '../lib/layouts';
+import type { LayoutId } from '../lib/layouts';
+import { Icon } from './Icon';
+
+type KeyVariant = 'key' | 'modifier' | 'active' | 'primary';
+
+const KEY_BASE =
+  'flex h-10 min-w-0 items-center justify-center rounded-sm transition-transform duration-key-press active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent';
+
+const KEY_VARIANTS: Record<KeyVariant, string> = {
+  key: 'bg-light-surface-container-highest text-light-on-surface dark:bg-dark-surface-container-highest dark:text-dark-on-surface',
+  modifier:
+    'border border-light-outline-variant bg-light-surface-container-high text-light-on-surface-variant dark:border-dark-outline-variant dark:bg-dark-surface-container-high dark:text-dark-on-surface-variant',
+  active: 'bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary',
+  primary: 'bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary',
+};
+
+interface KeyProps {
+  label: string;
+  onPress: () => void;
+  variant?: KeyVariant;
+  grow?: number;
+  repeat?: boolean;
+  disabled?: boolean;
+  children?: ReactNode;
+}
+
+function Key({ label, onPress, variant = 'key', grow = 1, repeat = false, disabled = false, children }: KeyProps) {
+  const handlers = useHoldRepeat(onPress, repeat);
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      disabled={disabled}
+      style={{ flex: `${grow} 1 0%` }}
+      className={cx(KEY_BASE, KEY_VARIANTS[variant], disabled && 'opacity-40')}
+      {...handlers}
+    >
+      {children ?? <span className="font-label text-label-lg">{label}</span>}
+    </button>
+  );
+}
+
+const Row = ({ children, indent = false }: { children: ReactNode; indent?: boolean }) => (
+  <div className={cx('flex gap-gutter-xs', indent && 'px-[5%]')}>{children}</div>
+);
+
+export function Keyboard() {
+  const remote = useRemote();
+  const [layoutId, setLayoutId] = useState<LayoutId>('en');
+  const [shift, setShift] = useState(true); // matches the Stitch design (uppercase labels)
+  const [ctrl, setCtrl] = useState(false);
+  const [symbols, setSymbols] = useState(false);
+
+  const layout = LAYOUTS[layoutId];
+  const rows = symbols ? SYMBOL_ROWS : layout.rows;
+  const useCase = !symbols && layout.hasCase;
+
+  const send = (key: string, label?: string) => {
+    remote.key(key, label, ctrl ? { ctrl: true } : undefined);
+    if (ctrl) setCtrl(false); // Ctrl is one-shot
+  };
+
+  const renderChar = (ch: string) => {
+    const shown = useCase ? (shift ? ch.toUpperCase() : ch.toLowerCase()) : ch;
+    return <Key key={ch} label={shown} onPress={() => send(shown)} />;
+  };
+
+  const cycleLayout = () => {
+    const next = LAYOUT_ORDER[(LAYOUT_ORDER.indexOf(layoutId) + 1) % LAYOUT_ORDER.length];
+    setLayoutId(next);
+    setSymbols(false);
+  };
+
+  return (
+    <footer
+      aria-label="Keyboard"
+      className="flex flex-col gap-gutter-xs rounded-lg border border-light-outline-variant bg-light-surface-container p-gutter-sm dark:border-dark-outline-variant dark:bg-dark-surface-container"
+    >
+      {/* Row 1: digits */}
+      <Row>{layout.numbers.map(renderChar)}</Row>
+
+      {/* Rows 2–3: letters (or symbols) */}
+      <Row>{rows[0].map(renderChar)}</Row>
+      <Row indent={rows[1].length <= 9}>{rows[1].map(renderChar)}</Row>
+
+      {/* Row 4: Shift · letters · Backspace */}
+      <Row>
+        <Key
+          label="Shift"
+          variant={shift && useCase ? 'active' : 'modifier'}
+          grow={1.4}
+          disabled={!useCase}
+          onPress={() => setShift((s) => !s)}
+        >
+          <Icon name="shift" size={18} />
+        </Key>
+        {rows[2].map(renderChar)}
+        <Key label="Backspace" variant="modifier" grow={1.4} repeat onPress={() => send('Backspace', 'Backspace')}>
+          <Icon name="backspace" size={18} />
+        </Key>
+      </Row>
+
+      {/* Row 5: Ctrl · symbols · language · Space · , · . · Enter */}
+      <Row>
+        <Key label="Ctrl" variant={ctrl ? 'active' : 'modifier'} grow={1.2} onPress={() => setCtrl((c) => !c)}>
+          <span className="font-label text-label-sm">CTRL</span>
+        </Key>
+        <Key label={symbols ? 'Letters' : 'Symbols'} variant="modifier" grow={1.1} onPress={() => setSymbols((s) => !s)}>
+          <span className="font-label text-label-sm">{symbols ? 'ABC' : '?123'}</span>
+        </Key>
+        <Key label={`Switch language (${layoutId.toUpperCase()})`} variant="modifier" grow={1.1} onPress={cycleLayout}>
+          <Icon name="language" size={18} />
+        </Key>
+        <Key label="Space" grow={3} onPress={() => send(' ', 'Space')}>
+          <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">SPACE</span>
+        </Key>
+        <Key label="," onPress={() => send(',')} />
+        <Key label="." onPress={() => send('.')} />
+        <Key label="Enter" variant="primary" grow={1.5} onPress={() => send('Enter', 'Enter')}>
+          <Icon name="keyboard_return" size={20} />
+        </Key>
+      </Row>
+    </footer>
+  );
+}
