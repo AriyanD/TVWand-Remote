@@ -357,6 +357,7 @@ public class AndroidTvRemotePlugin extends Plugin {
                 }
                 if (!ready) throw new IllegalStateException("Timed out waiting for the TV to finish the Remote v2 handshake.");
 
+                socket.setSoTimeout(0);
                 remoteSocket = socket;
                 remoteOutput = output;
                 activeFeatures = negotiated;
