@@ -9,6 +9,8 @@ import android.bluetooth.BluetoothProfile;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -52,6 +54,7 @@ public class BluetoothHidPlugin extends Plugin {
     private BluetoothDevice connectedDevice;
     private boolean appRegistered = false;
     private PluginCall pendingStartCall;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final Executor callbackExecutor = command -> getActivity().runOnUiThread(command);
 
     private final BluetoothProfile.ServiceListener profileListener = new BluetoothProfile.ServiceListener() {
@@ -167,6 +170,12 @@ public class BluetoothHidPlugin extends Plugin {
             return;
         }
         pendingStartCall = call;
+        mainHandler.postDelayed(() -> {
+            if (pendingStartCall == call) {
+                pendingStartCall = null;
+                call.reject("Android did not make the Bluetooth HID Device profile ready. This phone may not expose HID Device mode.", "HID_PROFILE_TIMEOUT");
+            }
+        }, 12000);
         boolean requested = current.getProfileProxy(getContext(), profileListener, BluetoothProfile.HID_DEVICE);
         if (!requested) {
             pendingStartCall = null;
