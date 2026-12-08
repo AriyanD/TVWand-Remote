@@ -141,7 +141,7 @@ export function TvPicker({ open, snapshot, onClose, onDemo, onDisconnect }: TvPi
         <header className="sticky top-0 z-10 flex items-center justify-between border-b border-light-outline-variant bg-light-surface p-4 dark:border-dark-outline-variant dark:bg-dark-surface">
           <div>
             <h2 id="tv-picker-title" className="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface">Connect to a TV</h2>
-            <p className="mt-1 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Wi-Fi is preferred. Bluetooth availability depends on the TV and Android device.</p>
+            <p className="mt-1 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Bluetooth HID is the priority option when supported; Wi-Fi remains available as an alternative.</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="rounded-full px-3 py-2 text-light-on-surface-variant hover:bg-light-surface-container dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container">✕</button>
         </header>
