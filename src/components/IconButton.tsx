@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 import { useHoldRepeat } from '../hooks/useHoldRepeat';
 import { cx } from '../lib/cx';
 import { Icon } from './Icon';
+import { useRemote } from '../hooks/RemoteContext';
+import type { RemoteCapabilities } from '../lib/remote';
 
 export type ButtonVariant = 'default' | 'secondary' | 'danger' | 'accent' | 'filled';
 
@@ -36,6 +38,7 @@ interface IconButtonProps {
   repeat?: boolean;
   className?: string;
   children?: ReactNode;
+  capability?: keyof RemoteCapabilities;
 }
 
 export function IconButton({
@@ -47,15 +50,38 @@ export function IconButton({
   repeat = false,
   className,
   children,
+  capability,
 }: IconButtonProps) {
-  const handlers = useHoldRepeat(onPress, repeat);
+  const remote = useRemote();
+  const unavailable = capability ? !remote.capabilities[capability] : false;
+  const fallback: Partial<Record<keyof RemoteCapabilities, string>> = {
+    dpad: 'Use the physical TV remote for navigation on this device.',
+    volume: 'Use the volume buttons on your physical TV remote.',
+    channel: 'Use the channel buttons on your physical TV remote.',
+    media: 'Use the playback controls on your physical TV remote.',
+    power: 'Use the physical TV remote or the TV power button.',
+    input: 'Use the Input or Source button on your physical TV remote.',
+    text: 'Use the TV on-screen keyboard or a keyboard paired directly with the TV.',
+    paste: 'Use the on-screen keyboard to enter the text manually.',
+    pointer: 'Use the on-screen D-pad and OK button to navigate instead.',
+    voice: 'Use the microphone button on your physical TV remote.',
+  };
+  const handlePress = () => {
+    if (unavailable && capability) {
+      remote.unsupported(label + ' unavailable', fallback[capability] ?? 'Use the physical TV remote for this function.');
+      return;
+    }
+    onPress();
+  };
+  const handlers = useHoldRepeat(handlePress, repeat);
 
   return (
     <button
       type="button"
       aria-label={label}
-      title={label}
-      className={cx(BASE, VARIANTS[variant], 'rounded-md', className)}
+      aria-disabled={unavailable}
+      title={unavailable ? label + ' unavailable' : label}
+      className={cx(BASE, VARIANTS[variant], 'rounded-md', unavailable && 'cursor-not-allowed opacity-40 grayscale', className)}
       {...handlers}
     >
       {icon && <Icon name={icon} size={iconSize} />}
