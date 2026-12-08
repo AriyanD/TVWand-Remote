@@ -12,11 +12,18 @@ npm run build
 
 ## Current status
 
-The app now has a transport-agnostic driver contract, a connection manager, saved TV metadata, a TV picker and an explicit Demo mode. Demo mode only logs commands locally; it does not control a physical TV.
+The app has a transport-agnostic driver contract, a connection manager, saved TV metadata, a TV picker and an explicit Demo mode. Demo mode only logs commands locally; it does not control a physical TV.
 
-**Real TV protocols and native discovery are not yet enabled.** The next implementation stages are Android native discovery and Android TV Remote Protocol v2, followed by Samsung, LG and Roku drivers. The UI will not claim a TV is connected until a driver completes its connection handshake.
+Android native mDNS discovery for Android TV / Google TV is now included through a local Capacitor plugin. **Secure pairing and actual remote-control commands are still being implemented**, so discovering a TV does not yet mean it can be controlled.
 
-See [docs/DRIVERS.md](docs/DRIVERS.md) for the architecture, security requirements and implementation checklist.
+To generate and sync the Android platform:
+
+```bash
+npx cap add android
+npx cap sync android
+```
+
+See [docs/DRIVERS.md](docs/DRIVERS.md) for platform setup, protocol status and security requirements.
 
 ## Structure
 
@@ -26,4 +33,6 @@ src/
   drivers/      Protocol driver contracts and implementations
   hooks/        React contexts and hooks
   lib/          Remote API and connection manager
+packages/
+  capacitor-android-tv/  Android NSD discovery plugin
 ```
