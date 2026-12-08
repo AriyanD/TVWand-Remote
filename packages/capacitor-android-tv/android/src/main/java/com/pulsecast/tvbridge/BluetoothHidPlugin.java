@@ -51,6 +51,7 @@ public class BluetoothHidPlugin extends Plugin {
     private BluetoothHidDevice hid;
     private BluetoothDevice connectedDevice;
     private boolean appRegistered = false;
+    private PluginCall pendingStartCall;
     private final Executor callbackExecutor = command -> getActivity().runOnUiThread(command);
 
     private final BluetoothProfile.ServiceListener profileListener = new BluetoothProfile.ServiceListener() {
@@ -75,6 +76,22 @@ public class BluetoothHidPlugin extends Plugin {
             JSObject event = new JSObject();
             event.put("registered", registered);
             notifyListeners("bluetoothReady", event);
+            PluginCall pending = pendingStartCall;
+            if (pending != null) {
+                pendingStartCall = null;
+                if (!registered) {
+                    pending.reject("Android could not register the Bluetooth HID keyboard profile.", "HID_REGISTER_FAILED");
+                } else {
+                    try {
+                        Intent discoverable = new Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE);
+                        discoverable.putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 300);
+                        getActivity().startActivity(discoverable);
+                        pending.resolve(new JSObject().put("started", true).put("message", "Approve Bluetooth visibility, then open the TV Bluetooth menu and pair with this phone."));
+                    } catch (Exception exception) {
+                        pending.reject("Could not request Bluetooth visibility: " + exception.getMessage(), "BLUETOOTH_DISCOVERABLE_FAILED");
+                    }
+                }
+            }
         }
         @Override public void onConnectionStateChanged(BluetoothDevice device, int state) {
             if (state == BluetoothProfile.STATE_CONNECTED) connectedDevice = device;
@@ -149,19 +166,14 @@ public class BluetoothHidPlugin extends Plugin {
             call.reject("Turn on Bluetooth in Android settings, then try again.", "BLUETOOTH_DISABLED");
             return;
         }
+        pendingStartCall = call;
         boolean requested = current.getProfileProxy(getContext(), profileListener, BluetoothProfile.HID_DEVICE);
         if (!requested) {
+            pendingStartCall = null;
             call.reject("Android could not open the Bluetooth HID Device profile on this phone.", "HID_PROFILE_UNAVAILABLE");
             return;
         }
-        // The system confirmation sheet is required; the TV will initiate pairing from its Bluetooth menu.
-        Intent discoverable = new Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE);
-        discoverable.putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 300);
-        getActivity().startActivity(discoverable);
-        JSObject result = new JSObject();
-        result.put("started", true);
-        result.put("message", "Approve Bluetooth visibility, then open the TV Bluetooth menu and pair with this phone.");
-        call.resolve(result);
+        if (hid != null) registerHidApp();
     }
 
     private void registerHidApp() {
@@ -171,8 +183,18 @@ public class BluetoothHidPlugin extends Plugin {
             BluetoothHidDevice.SUBCLASS1_COMBO
         );
         try {
-            hid.registerApp(sdp, null, null, callbackExecutor, hidCallback);
+            boolean requested = hid.registerApp(sdp, null, null, callbackExecutor, hidCallback);
+            if (!requested && pendingStartCall != null) {
+                PluginCall pending = pendingStartCall;
+                pendingStartCall = null;
+                pending.reject("Android rejected Bluetooth HID registration.", "HID_REGISTER_FAILED");
+            }
         } catch (SecurityException exception) {
+            if (pendingStartCall != null) {
+                PluginCall pending = pendingStartCall;
+                pendingStartCall = null;
+                pending.reject("Bluetooth permission was revoked.", "BLUETOOTH_PERMISSION_DENIED", exception);
+            }
             notifyListeners("bluetoothError", new JSObject().put("message", "Bluetooth permission was revoked."));
         }
     }
