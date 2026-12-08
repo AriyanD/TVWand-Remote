@@ -41,6 +41,8 @@ export interface RemoteClient {
   sendText(text: string): void;
   movePointer(dx: number, dy: number): void;
   click(button: 'left' | 'right'): void;
+  startVoice(): void;
+  stopVoice(): void;
 }
 
 export const ACTION_LABELS: Record<RemoteAction, string> = {
