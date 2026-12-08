@@ -8,6 +8,7 @@ import { TopDock } from './components/TopDock';
 import { TvPicker } from './components/TvPicker';
 import { RemoteProvider, useConnection } from './hooks/RemoteContext';
 import { connectionManager } from './lib/ConnectionManager';
+import './drivers/register';
 
 function RemoteScreen() {
   const [pickerOpen, setPickerOpen] = useState(false);
