@@ -3,14 +3,14 @@ import { AndroidTvDiscovery } from '@pulsecast/capacitor-android-tv';
 import type { TvDevice, TvDriver } from './types';
 import type { RemoteAction, RemoteCapabilities, RemoteClient } from '../lib/remote';
 
-const ROKU_CAPABILITIES: RemoteCapabilities = {
+const ROKU_BASE_CAPABILITIES: RemoteCapabilities = {
   dpad: true,
   volume: true,
   channel: true,
   media: true,
   pointer: false,
   text: true,
-  power: true,
+  power: false,
   voice: false,
   input: false,
   paste: false,
@@ -18,6 +18,7 @@ const ROKU_CAPABILITIES: RemoteCapabilities = {
 
 const ACTION_KEYS: Partial<Record<RemoteAction, string>> = {
   power: 'PowerOff',
+  voice: 'Search',
   back: 'Back',
   forward: 'Fwd',
   home: 'Home',
@@ -36,6 +37,11 @@ const ACTION_KEYS: Partial<Record<RemoteAction, string>> = {
   channel_up: 'ChannelUp',
   channel_down: 'ChannelDown',
 };
+
+function xmlFlag(xml: string, tag: string): boolean {
+  const match = xml.match(new RegExp('<' + tag + '>(.*?)</' + tag + '>', 'i'));
+  return match?.[1]?.trim().toLowerCase() === 'true';
+}
 
 function reportFailure(error: unknown): void {
   console.warn('[PulseCast] Roku ECP command failed.', error);
@@ -82,10 +88,18 @@ export const rokuDriver: TvDriver = {
   async connect(device: TvDevice): Promise<RemoteClient> {
     if (!device.host) throw new Error('Roku device is missing its network address.');
     const host = device.host;
-    // A successful ECP device-info request verifies that the device is reachable.
-    await AndroidTvDiscovery.rokuCommand({ host, path: '/query/device-info' });
+    // Read model-specific capabilities instead of assuming every Roku is a Roku TV.
+    const { xml } = await AndroidTvDiscovery.rokuDeviceInfo({ host });
+    const isTv = xmlFlag(xml, 'is-tv');
+    const capabilities: RemoteCapabilities = {
+      ...ROKU_BASE_CAPABILITIES,
+      volume: xmlFlag(xml, 'supports-audio-volume-control') || isTv,
+      power: xmlFlag(xml, 'supports-tv-power-control') || isTv,
+      channel: isTv,
+      voice: xmlFlag(xml, 'voice-search-enabled'),
+    };
     return {
-      capabilities: ROKU_CAPABILITIES,
+      capabilities,
       sendAction: (action) => {
         const key = ACTION_KEYS[action];
         if (key) void send(host, key).catch(reportFailure);
