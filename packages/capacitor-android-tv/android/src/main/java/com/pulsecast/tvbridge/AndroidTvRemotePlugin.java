@@ -14,16 +14,79 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.math.BigInteger;
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.security.cert.Certificate;
+import java.security.cert.CertificateException;
+import java.security.cert.X509Certificate;
+import java.security.interfaces.RSAPublicKey;
+import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+
+import javax.net.ssl.KeyManagerFactory;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLSocket;
+import javax.net.ssl.SSLSocketFactory;
+import javax.net.ssl.X509TrustManager;
 
 @CapacitorPlugin(name = "AndroidTvRemote")
 public class AndroidTvRemotePlugin extends Plugin {
     private static final String SERVICE_TYPE = "_androidtvremote2._tcp.";
+    private static final int PAIRING_PORT = 6467;
+    private static final int REMOTE_PORT = 6466;
+    private static final int STATUS_OK = 200;
+    private static final int REQUESTED_FEATURES = 1 | 2 | 4 | 32 | 64;
+    private static final char[] IDENTITY_PASSWORD = "PulseCastRemoteIdentityV1".toCharArray();
+
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final ExecutorService ioExecutor = Executors.newCachedThreadPool();
+    private final Map<String, PairingState> pairingSessions = new ConcurrentHashMap<>();
+    private final Object remoteWriteLock = new Object();
+    private final AtomicBoolean remoteRunning = new AtomicBoolean(false);
+    private AndroidTvIdentity identity;
+    private volatile SSLSocket remoteSocket;
+    private volatile OutputStream remoteOutput;
+    private volatile int activeFeatures;
+    private volatile int imeCounter;
+    private volatile int imeFieldCounter;
+    private Thread remoteReader;
+
+    private static final class PairingState {
+        final String id;
+        final String host;
+        final SSLSocket socket;
+        final X509Certificate serverCertificate;
+        final KeyStore keyStore;
+
+        PairingState(String id, String host, SSLSocket socket, X509Certificate serverCertificate, KeyStore keyStore) {
+            this.id = id;
+            this.host = host;
+            this.socket = socket;
+            this.serverCertificate = serverCertificate;
+            this.keyStore = keyStore;
+        }
+    }
+
+    private synchronized AndroidTvIdentity identity() {
+        if (identity == null) identity = new AndroidTvIdentity(getContext());
+        return identity;
+    }
 
     @PluginMethod
     public void discover(PluginCall call) {
@@ -44,11 +107,8 @@ public class AndroidTvRemotePlugin extends Plugin {
             if (!finished.compareAndSet(false, true)) return;
             NsdManager.DiscoveryListener activeListener = listenerRef.get();
             if (activeListener != null) {
-                try {
-                    nsd.stopServiceDiscovery(activeListener);
-                } catch (IllegalArgumentException ignored) {
-                    // Discovery may already have stopped after an OS callback.
-                }
+                try { nsd.stopServiceDiscovery(activeListener); }
+                catch (IllegalArgumentException ignored) { }
             }
             JSObject result = new JSObject();
             result.put("devices", devices);
@@ -56,11 +116,8 @@ public class AndroidTvRemotePlugin extends Plugin {
         };
 
         final NsdManager.ResolveListener resolveListener = new NsdManager.ResolveListener() {
-            @Override
-            public void onResolveFailed(NsdServiceInfo serviceInfo, int errorCode) { }
-
-            @Override
-            public void onServiceResolved(NsdServiceInfo serviceInfo) {
+            @Override public void onResolveFailed(NsdServiceInfo serviceInfo, int errorCode) { }
+            @Override public void onServiceResolved(NsdServiceInfo serviceInfo) {
                 InetAddress address = serviceInfo.getHost();
                 if (address == null) return;
                 String host = address.getHostAddress();
@@ -74,18 +131,13 @@ public class AndroidTvRemotePlugin extends Plugin {
                 device.put("name", serviceInfo.getServiceName() == null ? "Android TV" : serviceInfo.getServiceName());
                 device.put("host", host);
                 device.put("port", serviceInfo.getPort());
-                synchronized (devices) {
-                    devices.put(device);
-                }
+                synchronized (devices) { devices.put(device); }
             }
         };
 
         final NsdManager.DiscoveryListener listener = new NsdManager.DiscoveryListener() {
-            @Override
-            public void onDiscoveryStarted(String serviceType) { }
-
-            @Override
-            public void onServiceFound(NsdServiceInfo serviceInfo) {
+            @Override public void onDiscoveryStarted(String serviceType) { }
+            @Override public void onServiceFound(NsdServiceInfo serviceInfo) {
                 if (finished.get() || !SERVICE_TYPE.equalsIgnoreCase(serviceInfo.getServiceType())) return;
                 try {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -95,24 +147,16 @@ public class AndroidTvRemotePlugin extends Plugin {
                     }
                 } catch (IllegalArgumentException ignored) { }
             }
-
-            @Override
-            public void onServiceLost(NsdServiceInfo serviceInfo) { }
-
-            @Override
-            public void onDiscoveryStopped(String serviceType) { }
-
-            @Override
-            public void onStartDiscoveryFailed(String serviceType, int errorCode) {
+            @Override public void onServiceLost(NsdServiceInfo serviceInfo) { }
+            @Override public void onDiscoveryStopped(String serviceType) { }
+            @Override public void onStartDiscoveryFailed(String serviceType, int errorCode) {
                 if (finished.compareAndSet(false, true)) {
                     JSObject error = new JSObject();
                     error.put("code", errorCode);
                     call.reject("Could not start Android TV discovery (NSD error " + errorCode + ").", "DISCOVERY_FAILED", error);
                 }
             }
-
-            @Override
-            public void onStopDiscoveryFailed(String serviceType, int errorCode) { }
+            @Override public void onStopDiscoveryFailed(String serviceType, int errorCode) { }
         };
         listenerRef.set(listener);
 
@@ -124,5 +168,588 @@ public class AndroidTvRemotePlugin extends Plugin {
         } catch (IllegalArgumentException exception) {
             call.reject("Android rejected the Android TV discovery request.", "DISCOVERY_FAILED", exception);
         }
+    }
+
+    @PluginMethod
+    public void isPaired(PluginCall call) {
+        String host = call.getString("host");
+        if (host == null || host.trim().isEmpty()) {
+            call.reject("TV IP address is required.", "INVALID_HOST");
+            return;
+        }
+        ioExecutor.execute(() -> {
+            JSObject result = new JSObject();
+            result.put("paired", identity().isPaired(host));
+            call.resolve(result);
+        });
+    }
+
+    @PluginMethod
+    public void beginPairing(PluginCall call) {
+        String host = call.getString("host");
+        if (host == null || host.trim().isEmpty()) {
+            call.reject("TV IP address is required.", "INVALID_HOST");
+            return;
+        }
+        final String target = host.trim();
+        ioExecutor.execute(() -> {
+            SSLSocket socket = null;
+            try {
+                KeyStore store = identity().loadOrCreate();
+                socket = (SSLSocket) tlsFactory(store, null).createSocket();
+                socket.connect(new InetSocketAddress(target, PAIRING_PORT), 10000);
+                socket.setSoTimeout(60000);
+                enableModernTls(socket);
+                socket.startHandshake();
+                Certificate[] peer = socket.getSession().getPeerCertificates();
+                if (peer.length == 0 || !(peer[0] instanceof X509Certificate)) {
+                    throw new CertificateException("The TV did not provide an X.509 certificate.");
+                }
+                X509Certificate serverCertificate = (X509Certificate) peer[0];
+
+                byte[] request = ProtoWire.concat(
+                    ProtoWire.stringField(1, "androidtv-remote"),
+                    ProtoWire.stringField(2, "PulseCast Remote")
+                );
+                ProtoWire.writeDelimited(socket.getOutputStream(), ProtoWire.outer(10, request));
+
+                boolean requestAck = false;
+                boolean optionsReceived = false;
+                boolean configurationAck = false;
+                while (!configurationAck) {
+                    byte[] message = ProtoWire.readDelimited(socket.getInputStream());
+                    if (message == null) throw new IllegalStateException("TV closed the pairing connection.");
+                    checkOuterStatus(message);
+                    for (ProtoWire.Field field : ProtoWire.fields(message)) {
+                        if (field.number == 11 && field.wireType == 2 && !requestAck) {
+                            requestAck = true;
+                            byte[] encoding = ProtoWire.concat(ProtoWire.varintField(1, 3), ProtoWire.varintField(2, 6));
+                            byte[] options = ProtoWire.concat(ProtoWire.messageField(1, encoding), ProtoWire.varintField(3, 1));
+                            ProtoWire.writeDelimited(socket.getOutputStream(), ProtoWire.outer(20, options));
+                        } else if (field.number == 20 && field.wireType == 2 && !optionsReceived) {
+                            optionsReceived = true;
+                            byte[] encoding = ProtoWire.concat(ProtoWire.varintField(1, 3), ProtoWire.varintField(2, 6));
+                            byte[] configuration = ProtoWire.concat(ProtoWire.messageField(1, encoding), ProtoWire.varintField(2, 1));
+                            ProtoWire.writeDelimited(socket.getOutputStream(), ProtoWire.outer(30, configuration));
+                        } else if (field.number == 31 && field.wireType == 2) {
+                            configurationAck = true;
+                        }
+                    }
+                }
+
+                String sessionId = UUID.randomUUID().toString();
+                pairingSessions.put(sessionId, new PairingState(sessionId, target, socket, serverCertificate, store));
+                JSObject result = new JSObject();
+                result.put("sessionId", sessionId);
+                result.put("host", target);
+                result.put("codeLength", 6);
+                call.resolve(result);
+            } catch (Exception exception) {
+                if (socket != null) try { socket.close(); } catch (Exception ignored) { }
+                call.reject("Could not start secure pairing with this Android TV: " + safeMessage(exception), "PAIRING_START_FAILED", exception);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void completePairing(PluginCall call) {
+        String sessionId = call.getString("sessionId");
+        String code = call.getString("code");
+        if (sessionId == null || code == null) {
+            call.reject("Pairing session and TV code are required.", "INVALID_PAIRING_INPUT");
+            return;
+        }
+        PairingState state = pairingSessions.get(sessionId);
+        if (state == null) {
+            call.reject("The pairing session expired. Start pairing again.", "PAIRING_SESSION_EXPIRED");
+            return;
+        }
+        ioExecutor.execute(() -> {
+            try {
+                byte[] secret = pairingSecret(identity().clientCertificate(state.keyStore), state.serverCertificate, code);
+                ProtoWire.writeDelimited(state.socket.getOutputStream(), ProtoWire.outer(40, ProtoWire.bytesField(1, secret)));
+                byte[] response = ProtoWire.readDelimited(state.socket.getInputStream());
+                if (response == null) throw new IllegalStateException("TV closed the pairing connection before confirming the code.");
+                checkOuterStatus(response);
+                if (ProtoWire.firstBytes(response, 41) == null) throw new IllegalStateException("TV did not confirm the pairing code.");
+                identity().saveServerCertificate(state.keyStore, state.host, state.serverCertificate);
+                pairingSessions.remove(sessionId);
+                try { state.socket.close(); } catch (Exception ignored) { }
+                JSObject result = new JSObject();
+                result.put("paired", true);
+                result.put("host", state.host);
+                call.resolve(result);
+            } catch (Exception exception) {
+                call.reject("Pairing was not completed: " + safeMessage(exception), "PAIRING_FAILED", exception);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void cancelPairing(PluginCall call) {
+        String sessionId = call.getString("sessionId");
+        PairingState state = sessionId == null ? null : pairingSessions.remove(sessionId);
+        if (state != null) {
+            ioExecutor.execute(() -> {
+                try { state.socket.close(); } catch (Exception ignored) { }
+                call.resolve();
+            });
+        } else {
+            call.resolve();
+        }
+    }
+
+    @PluginMethod
+    public void connect(PluginCall call) {
+        String host = call.getString("host");
+        if (host == null || host.trim().isEmpty()) {
+            call.reject("TV IP address is required.", "INVALID_HOST");
+            return;
+        }
+        final String target = host.trim();
+        ioExecutor.execute(() -> {
+            try {
+                closeRemoteSession();
+                KeyStore store = identity().loadOrCreate();
+                X509Certificate pinned = identity().serverCertificate(store, target);
+                if (pinned == null) throw new IllegalStateException("This TV has not been paired with PulseCast yet. Pair it first.");
+                SSLSocket socket = (SSLSocket) tlsFactory(store, pinned).createSocket();
+                socket.connect(new InetSocketAddress(target, REMOTE_PORT), 10000);
+                socket.setSoTimeout(30000);
+                enableModernTls(socket);
+                socket.startHandshake();
+
+                InputStream input = socket.getInputStream();
+                OutputStream output = socket.getOutputStream();
+                boolean ready = false;
+                int negotiated = 0;
+                long deadline = System.currentTimeMillis() + 15000;
+                while (!ready && System.currentTimeMillis() < deadline) {
+                    byte[] message = ProtoWire.readDelimited(input);
+                    if (message == null) throw new IllegalStateException("TV closed the Remote v2 control channel.");
+                    checkOuterStatus(message);
+                    for (ProtoWire.Field field : ProtoWire.fields(message)) {
+                        if (field.number == 1 && field.wireType == 2) {
+                            int supported = (int) ProtoWire.firstVarint(field.bytes, 1, 0);
+                            negotiated = supported & REQUESTED_FEATURES;
+                            if ((negotiated & 2) == 0) throw new IllegalStateException("This TV did not advertise key-control support.");
+                            byte[] deviceInfo = ProtoWire.concat(
+                                ProtoWire.stringField(1, "PulseCast Remote"),
+                                ProtoWire.stringField(2, "PulseCast"),
+                                ProtoWire.varintField(3, 1),
+                                ProtoWire.stringField(4, "1"),
+                                ProtoWire.stringField(5, "com.pulsecast.remote"),
+                                ProtoWire.stringField(6, "0.1.0")
+                            );
+                            byte[] configure = ProtoWire.concat(
+                                ProtoWire.varintField(1, negotiated),
+                                ProtoWire.messageField(2, deviceInfo)
+                            );
+                            ProtoWire.writeDelimited(output, ProtoWire.outer(1, configure));
+                        } else if (field.number == 2 && field.wireType == 2) {
+                            ProtoWire.writeDelimited(output, ProtoWire.outer(2, ProtoWire.varintField(1, negotiated)));
+                        } else if (field.number == 8 && field.wireType == 2) {
+                            long ping = ProtoWire.firstVarint(field.bytes, 1, 1);
+                            ProtoWire.writeDelimited(output, ProtoWire.outer(9, ProtoWire.varintField(1, ping)));
+                        } else if (field.number == 40 && field.wireType == 2) {
+                            // RemoteStart.started is the TV power state; standby TVs still accept remote commands.
+                            ready = true;
+                        }
+                    }
+                }
+                if (!ready) throw new IllegalStateException("Timed out waiting for the TV to finish the Remote v2 handshake.");
+
+                socket.setSoTimeout(30000);
+                remoteSocket = socket;
+                remoteOutput = output;
+                activeFeatures = negotiated;
+                imeCounter = 0;
+                imeFieldCounter = 0;
+                remoteRunning.set(true);
+                startRemoteReader(socket, input);
+
+                JSObject result = new JSObject();
+                result.put("dpad", (negotiated & 2) != 0);
+                result.put("volume", (negotiated & 64) != 0);
+                result.put("channel", (negotiated & 2) != 0);
+                result.put("media", (negotiated & 2) != 0);
+                result.put("pointer", false);
+                result.put("text", (negotiated & (2 | 4)) != 0);
+                result.put("power", (negotiated & (2 | 32)) != 0);
+                result.put("voice", false);
+                result.put("input", (negotiated & 2) != 0);
+                result.put("paste", false);
+                call.resolve(result);
+            } catch (Exception exception) {
+                closeRemoteSession();
+                call.reject("Could not connect to Android TV Remote v2: " + safeMessage(exception), "REMOTE_CONNECT_FAILED", exception);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void disconnect(PluginCall call) {
+        ioExecutor.execute(() -> {
+            closeRemoteSession();
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void sendAction(PluginCall call) {
+        String action = call.getString("action");
+        int keyCode = actionKeyCode(action);
+        if (keyCode < 0) {
+            call.reject("Unsupported Android TV action.", "UNSUPPORTED_ACTION");
+            return;
+        }
+        ioExecutor.execute(() -> {
+            try {
+                sendKeyInjection(keyCode, 3);
+                call.resolve();
+            } catch (Exception exception) {
+                call.reject("Could not send the TV command: " + safeMessage(exception), "REMOTE_SEND_FAILED", exception);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void sendKey(PluginCall call) {
+        String key = call.getString("key");
+        if (key == null || key.isEmpty()) {
+            call.reject("A key is required.", "INVALID_KEY");
+            return;
+        }
+        JSObject modifiers = call.getObject("modifiers");
+        boolean ctrl = modifiers != null && modifiers.optBoolean("ctrl", false);
+        boolean shift = modifiers != null && modifiers.optBoolean("shift", false);
+        boolean alt = modifiers != null && modifiers.optBoolean("alt", false);
+        ioExecutor.execute(() -> {
+            try {
+                int special = specialKeyCode(key);
+                if (special >= 0) {
+                    sendModifiedKey(special, ctrl, shift, alt);
+                } else if (key.length() == 1 && (ctrl || alt)) {
+                    KeyStroke stroke = keyStroke(key.charAt(0));
+                    if (stroke == null) throw new IllegalArgumentException("This key is not supported.");
+                    sendModifiedKey(stroke.keyCode, ctrl, shift || stroke.shift, alt);
+                } else {
+                    sendTextInternal(key);
+                }
+                call.resolve();
+            } catch (Exception exception) {
+                call.reject("Could not send keyboard input: " + safeMessage(exception), "REMOTE_KEY_FAILED", exception);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void sendText(PluginCall call) {
+        String text = call.getString("text");
+        if (text == null || text.isEmpty()) {
+            call.resolve();
+            return;
+        }
+        ioExecutor.execute(() -> {
+            try {
+                sendTextInternal(text);
+                call.resolve();
+            } catch (Exception exception) {
+                call.reject("Could not send text to the TV: " + safeMessage(exception), "REMOTE_TEXT_FAILED", exception);
+            }
+        });
+    }
+
+    private void startRemoteReader(SSLSocket socket, InputStream input) {
+        remoteReader = new Thread(() -> {
+            String reason = "The TV closed the remote connection.";
+            try {
+                while (remoteRunning.get() && !socket.isClosed()) {
+                    byte[] message = ProtoWire.readDelimited(input);
+                    if (message == null) break;
+                    checkOuterStatus(message);
+                    handleRemoteMessage(message);
+                }
+            } catch (Exception exception) {
+                reason = safeMessage(exception);
+            } finally {
+                if (remoteSocket == socket && remoteRunning.get()) {
+                    closeRemoteSession();
+                    JSObject event = new JSObject();
+                    event.put("reason", reason);
+                    notifyListeners("connectionLost", event);
+                }
+            }
+        }, "pulsecast-android-tv-reader");
+        remoteReader.setDaemon(true);
+        remoteReader.start();
+    }
+
+    private void handleRemoteMessage(byte[] message) throws Exception {
+        for (ProtoWire.Field field : ProtoWire.fields(message)) {
+            if (field.number == 8 && field.wireType == 2) {
+                long ping = ProtoWire.firstVarint(field.bytes, 1, 1);
+                sendRemote(ProtoWire.outer(9, ProtoWire.varintField(1, ping)));
+            } else if (field.number == 21 && field.wireType == 2) {
+                synchronized (remoteWriteLock) {
+                    imeCounter = (int) ProtoWire.firstVarint(field.bytes, 1, imeCounter);
+                    imeFieldCounter = (int) ProtoWire.firstVarint(field.bytes, 2, imeFieldCounter);
+                }
+            } else if (field.number == 50 && field.wireType == 2) {
+                JSObject volume = new JSObject();
+                volume.put("max", (int) ProtoWire.firstVarint(field.bytes, 6, 0));
+                volume.put("level", (int) ProtoWire.firstVarint(field.bytes, 7, 0));
+                volume.put("muted", ProtoWire.firstVarint(field.bytes, 8, 0) != 0);
+                notifyListeners("volumeChanged", volume);
+            }
+        }
+    }
+
+    private void sendTextInternal(String text) throws Exception {
+        synchronized (remoteWriteLock) {
+            if (!remoteRunning.get()) throw new IllegalStateException("The TV is not connected.");
+            if ((activeFeatures & 4) != 0) {
+                int caret = Math.max(0, text.length() - 1);
+                byte[] imeObject = ProtoWire.concat(
+                    ProtoWire.varintField(1, caret),
+                    ProtoWire.varintField(2, caret),
+                    ProtoWire.stringField(3, text)
+                );
+                byte[] editInfo = ProtoWire.concat(
+                    ProtoWire.varintField(1, 1),
+                    ProtoWire.messageField(2, imeObject)
+                );
+                byte[] batch = ProtoWire.concat(
+                    ProtoWire.varintField(1, imeCounter),
+                    ProtoWire.varintField(2, imeFieldCounter),
+                    ProtoWire.messageField(3, editInfo)
+                );
+                sendRemote(ProtoWire.outer(21, batch));
+                return;
+            }
+            for (int i = 0; i < text.length(); i++) {
+                KeyStroke stroke = keyStroke(text.charAt(i));
+                if (stroke == null) throw new IllegalArgumentException("This TV does not support IME text entry for that character.");
+                sendModifiedKey(stroke.keyCode, false, stroke.shift, false);
+            }
+        }
+    }
+
+    private void sendModifiedKey(int keyCode, boolean ctrl, boolean shift, boolean alt) throws Exception {
+        synchronized (remoteWriteLock) {
+            if (ctrl) sendKeyInjection(113, 1);
+            if (alt) sendKeyInjection(57, 1);
+            if (shift) sendKeyInjection(59, 1);
+            sendKeyInjection(keyCode, 3);
+            if (shift) sendKeyInjection(59, 2);
+            if (alt) sendKeyInjection(57, 2);
+            if (ctrl) sendKeyInjection(113, 2);
+        }
+    }
+
+    private void sendKeyInjection(int keyCode, int direction) throws Exception {
+        if (!remoteRunning.get()) throw new IllegalStateException("The TV is not connected.");
+        byte[] keyInject = ProtoWire.concat(ProtoWire.varintField(1, keyCode), ProtoWire.varintField(2, direction));
+        sendRemote(ProtoWire.outer(10, keyInject));
+    }
+
+    private void sendRemote(byte[] message) throws Exception {
+        OutputStream output = remoteOutput;
+        if (output == null || !remoteRunning.get()) throw new IllegalStateException("The TV is not connected.");
+        synchronized (remoteWriteLock) {
+            ProtoWire.writeDelimited(output, message);
+        }
+    }
+
+    private void closeRemoteSession() {
+        remoteRunning.set(false);
+        SSLSocket socket = remoteSocket;
+        remoteSocket = null;
+        remoteOutput = null;
+        if (socket != null) try { socket.close(); } catch (Exception ignored) { }
+    }
+
+    private SSLSocketFactory tlsFactory(KeyStore store, X509Certificate pinnedCertificate) throws Exception {
+        KeyManagerFactory keyManagers = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+        keyManagers.init(store, IDENTITY_PASSWORD);
+        X509TrustManager trustManager = new X509TrustManager() {
+            @Override public void checkClientTrusted(X509Certificate[] chain, String authType) { }
+            @Override public void checkServerTrusted(X509Certificate[] chain, String authType) throws CertificateException {
+                if (pinnedCertificate == null) return;
+                if (chain == null || chain.length == 0) throw new CertificateException("TV certificate is missing.");
+                try {
+                    if (!MessageDigest.isEqual(pinnedCertificate.getEncoded(), chain[0].getEncoded())) {
+                        throw new CertificateException("The TV certificate changed. Pair this TV again to establish trust.");
+                    }
+                } catch (CertificateException exception) {
+                    throw exception;
+                } catch (Exception exception) {
+                    throw new CertificateException("Could not verify the saved TV certificate.", exception);
+                }
+            }
+            @Override public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
+        };
+        SSLContext context = SSLContext.getInstance("TLS");
+        context.init(keyManagers.getKeyManagers(), new javax.net.ssl.TrustManager[]{trustManager}, new SecureRandom());
+        return context.getSocketFactory();
+    }
+
+    private void enableModernTls(SSLSocket socket) {
+        try {
+            List<String> supported = Arrays.asList(socket.getSupportedProtocols());
+            if (supported.contains("TLSv1.3") && supported.contains("TLSv1.2")) {
+                socket.setEnabledProtocols(new String[]{"TLSv1.3", "TLSv1.2"});
+            } else if (supported.contains("TLSv1.2")) {
+                socket.setEnabledProtocols(new String[]{"TLSv1.2"});
+            }
+        } catch (Exception ignored) { }
+    }
+
+    private byte[] pairingSecret(X509Certificate clientCertificate, X509Certificate serverCertificate, String rawCode) throws Exception {
+        String code = rawCode.trim().toUpperCase();
+        if (code.length() != 6) throw new IllegalArgumentException("Enter all six hexadecimal characters shown on the TV.");
+        byte[] codeBytes = new byte[3];
+        for (int i = 0; i < 3; i++) {
+            int high = Character.digit(code.charAt(i * 2), 16);
+            int low = Character.digit(code.charAt(i * 2 + 1), 16);
+            if (high < 0 || low < 0) throw new IllegalArgumentException("The TV code must contain only 0–9 and A–F.");
+            codeBytes[i] = (byte) ((high << 4) | low);
+        }
+        if (!(clientCertificate.getPublicKey() instanceof RSAPublicKey) || !(serverCertificate.getPublicKey() instanceof RSAPublicKey)) {
+            throw new IllegalStateException("Android TV Remote v2 requires RSA certificates.");
+        }
+        RSAPublicKey client = (RSAPublicKey) clientCertificate.getPublicKey();
+        RSAPublicKey server = (RSAPublicKey) serverCertificate.getPublicKey();
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        digest.update(unsignedBytes(client.getModulus()));
+        digest.update(unsignedBytes(client.getPublicExponent()));
+        digest.update(unsignedBytes(server.getModulus()));
+        digest.update(unsignedBytes(server.getPublicExponent()));
+        digest.update(codeBytes, 1, 2);
+        byte[] secret = digest.digest();
+        if (secret[0] != codeBytes[0]) {
+            throw new IllegalArgumentException("That code does not match the TV check character. Check the six characters and try again.");
+        }
+        return secret;
+    }
+
+    private byte[] unsignedBytes(BigInteger value) {
+        byte[] bytes = value.toByteArray();
+        if (bytes.length > 1 && bytes[0] == 0) return Arrays.copyOfRange(bytes, 1, bytes.length);
+        return bytes;
+    }
+
+    private void checkOuterStatus(byte[] message) throws Exception {
+        long status = ProtoWire.firstVarint(message, 2, STATUS_OK);
+        if (status != STATUS_OK) {
+            if (status == 402) throw new IllegalStateException("The TV rejected the pairing code. Check it and try again.");
+            if (status == 401) throw new IllegalStateException("The TV rejected the pairing configuration.");
+            throw new IllegalStateException("The TV returned pairing status " + status + ".");
+        }
+    }
+
+    private int actionKeyCode(String action) {
+        if (action == null) return -1;
+        switch (action) {
+            case "power": return 26;
+            case "back": return 4;
+            case "forward": return 125;
+            case "home": return 3;
+            case "menu": return 82;
+            case "input": return 178;
+            case "voice": return 84;
+            case "up": return 19;
+            case "down": return 20;
+            case "left": return 21;
+            case "right": return 22;
+            case "ok": return 23;
+            case "volume_up": return 24;
+            case "volume_down": return 25;
+            case "mute": return 164;
+            case "play_pause": return 85;
+            case "rewind": return 89;
+            case "fast_forward": return 90;
+            case "channel_up": return 166;
+            case "channel_down": return 167;
+            default: return -1;
+        }
+    }
+
+    private int specialKeyCode(String key) {
+        switch (key) {
+            case "Backspace": return 67;
+            case "Enter": return 66;
+            case "Space": return 62;
+            case "Tab": return 61;
+            case "Escape": return 111;
+            case "ArrowUp": return 19;
+            case "ArrowDown": return 20;
+            case "ArrowLeft": return 21;
+            case "ArrowRight": return 22;
+            default: return -1;
+        }
+    }
+
+    private static final class KeyStroke {
+        final int keyCode;
+        final boolean shift;
+        KeyStroke(int keyCode, boolean shift) { this.keyCode = keyCode; this.shift = shift; }
+    }
+
+    private KeyStroke keyStroke(char value) {
+        if (value >= 'a' && value <= 'z') return new KeyStroke(29 + (value - 'a'), false);
+        if (value >= 'A' && value <= 'Z') return new KeyStroke(29 + (value - 'A'), true);
+        if (value >= '1' && value <= '9') return new KeyStroke(8 + (value - '1'), false);
+        if (value == '0') return new KeyStroke(7, false);
+        switch (value) {
+            case ' ': return new KeyStroke(62, false);
+            case ',': return new KeyStroke(55, false);
+            case '.': return new KeyStroke(56, false);
+            case '-': return new KeyStroke(69, false);
+            case '=': return new KeyStroke(70, false);
+            case '[': return new KeyStroke(71, false);
+            case ']': return new KeyStroke(72, false);
+            case '\\': return new KeyStroke(73, false);
+            case ';': return new KeyStroke(74, false);
+            case '\'': return new KeyStroke(75, false);
+            case '/': return new KeyStroke(76, false);
+            case '@': return new KeyStroke(77, false);
+            case '+': return new KeyStroke(70, true);
+            case '!': return new KeyStroke(8, true);
+            case '#': return new KeyStroke(9, true);
+            case '$': return new KeyStroke(10, true);
+            case '%': return new KeyStroke(11, true);
+            case '^': return new KeyStroke(12, true);
+            case '&': return new KeyStroke(14, true);
+            case '*': return new KeyStroke(15, true);
+            case '(': return new KeyStroke(16, true);
+            case ')': return new KeyStroke(7, true);
+            case '_': return new KeyStroke(69, true);
+            case '{': return new KeyStroke(71, true);
+            case '}': return new KeyStroke(72, true);
+            case '|': return new KeyStroke(73, true);
+            case ':': return new KeyStroke(74, true);
+            case '"': return new KeyStroke(75, true);
+            case '<': return new KeyStroke(55, true);
+            case '>': return new KeyStroke(56, true);
+            case '?': return new KeyStroke(76, true);
+            default: return null;
+        }
+    }
+
+    private String safeMessage(Exception exception) {
+        String message = exception.getMessage();
+        return message == null || message.trim().isEmpty() ? exception.getClass().getSimpleName() : message;
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        closeRemoteSession();
+        for (PairingState state : pairingSessions.values()) {
+            try { state.socket.close(); } catch (Exception ignored) { }
+        }
+        pairingSessions.clear();
+        ioExecutor.shutdownNow();
+        super.handleOnDestroy();
     }
 }

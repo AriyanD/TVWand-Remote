@@ -14,7 +14,7 @@ npm run build
 
 The app has a transport-agnostic driver contract, a connection manager, saved TV metadata, a TV picker and an explicit Demo mode. Demo mode only logs commands locally; it does not control a physical TV.
 
-Android native mDNS discovery for Android TV / Google TV is now included through a local Capacitor plugin. **Secure pairing and actual remote-control commands are still being implemented**, so discovering a TV does not yet mean it can be controlled.
+Android TV / Google TV now has a native Android TV Remote v2 implementation: mDNS discovery, secure PIN pairing, a persistent client certificate, TLS command connection and basic key, volume, channel, media and text controls. **The code path is implemented, but it still needs validation against a physical Android TV / Google TV.** The current Remote v2 driver does not expose mouse-pointer or voice control.
 
 To generate and sync the Android platform:
 
@@ -34,5 +34,5 @@ src/
   hooks/        React contexts and hooks
   lib/          Remote API and connection manager
 packages/
-  capacitor-android-tv/  Android NSD discovery plugin
+  capacitor-android-tv/  Android NSD discovery and Remote v2 plugin
 ```

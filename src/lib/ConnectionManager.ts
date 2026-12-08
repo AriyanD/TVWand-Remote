@@ -1,6 +1,6 @@
 import type { RemoteClient } from './remote';
 import { mockRemoteClient } from './remote';
-import type { TvDevice, TvDriver, TvProtocol } from '../drivers/types';
+import type { TvDevice, TvDriver, TvProtocol, TvPairingSession } from '../drivers/types';
 
 export type ConnectionStatus = 'demo' | 'disconnected' | 'discovering' | 'connecting' | 'connected';
 
@@ -68,6 +68,30 @@ export class ConnectionManager {
     }));
   }
 
+  async isPaired(device: TvDevice): Promise<boolean> {
+    const driver = this.drivers.get(device.protocol);
+    if (!driver?.isPaired) return true;
+    return driver.isPaired(device);
+  }
+
+  async beginPairing(device: TvDevice): Promise<TvPairingSession> {
+    const driver = this.drivers.get(device.protocol);
+    if (!driver?.beginPairing) throw new Error(`${driver?.displayName ?? device.protocol} does not support pairing in this build.`);
+    this.publish({ message: `Starting secure pairing with ${device.name}…` });
+    return driver.beginPairing(device);
+  }
+
+  async cancelPairing(device: TvDevice, sessionId: string): Promise<void> {
+    const driver = this.drivers.get(device.protocol);
+    await driver?.cancelPairing?.(device, sessionId);
+  }
+
+  async completePairing(device: TvDevice, sessionId: string, code: string): Promise<void> {
+    const driver = this.drivers.get(device.protocol);
+    if (!driver?.completePairing) throw new Error(`${driver?.displayName ?? device.protocol} does not support pairing in this build.`);
+    await driver.completePairing(device, sessionId, code);
+  }
+
   async discover(signal?: AbortSignal): Promise<TvDevice[]> {
     this.publish({ status: 'discovering', message: 'Searching for TVs on your network…' });
     const results = await Promise.all(
@@ -108,6 +132,17 @@ export class ConnectionManager {
     const device = this.snapshot.savedDevices.find((item) => item.id === id);
     if (!device) throw new Error('Saved TV was not found.');
     await this.connect(device, false);
+  }
+
+  handleConnectionLost(reason?: string): void {
+    if (this.snapshot.status !== 'connected') return;
+    this.activeDriver = null;
+    this.activeClient = mockRemoteClient;
+    this.publish({
+      status: 'disconnected',
+      device: null,
+      message: reason ? `TV connection lost: ${reason}` : 'TV connection lost. Reconnect to continue.',
+    });
   }
 
   async disconnect(): Promise<void> {

@@ -8,14 +8,16 @@ PulseCast keeps UI controls transport-agnostic. Protocol-specific code lives in 
 - [x] Connection manager, saved-device metadata and explicit Demo mode
 - [x] TV picker UI, saved devices, manual IP entry and driver-aware errors
 - [x] Android native NSD/mDNS discovery for `_androidtvremote2._tcp.`
-- [ ] Android TV Remote Protocol v2: persistent client certificate, PIN pairing on port 6467, protobuf command channel on port 6466
+- [x] Android TV Remote v2 pairing on TCP 6467, persistent client identity, pinned TV certificate and TLS control channel on TCP 6466
+- [x] Protobuf varint framing, D-pad/navigation, volume, channel, media key injection and IME text entry
+- [ ] Physical Android TV / Google TV validation, including reconnect behaviour across TV models
 - [ ] Samsung Tizen WebSocket pairing and key/text input
 - [ ] LG webOS SSAP pairing, pointer and text input
 - [ ] Roku ECP HTTP transport
 - [ ] Android Bluetooth HID fallback
 - [ ] Fire TV ADB transport and iOS Wi-Fi drivers
 
-**Important:** discovery is implemented, but connecting to an Android TV is deliberately not reported as successful. The secure pairing and control channel are the next task. The UI will return a clear message if the user selects a discovered TV before that work is complete.
+**Important:** the Android TV Remote v2 code path compiles, but has not yet been verified against a physical TV. A successful CI build is not hardware validation. The driver reports pointer and voice capabilities as unavailable rather than simulating them. The current UI trackpad therefore remains unsupported on Android TV Remote v2.
 
 ## Android setup
 
@@ -33,14 +35,15 @@ The local plugin is installed from `packages/capacitor-android-tv` and is auto-r
 
 - Store only non-secret TV metadata in the current saved-device store.
 - Never store pairing codes, access tokens, private keys or client certificates in local storage or logs.
-- The Android TV client identity must be persisted in app-private storage / Android Keystore and reused across sessions.
+- The Android TV client identity is persisted in an app-private PKCS12 store. On Android 6+ the store is encrypted with an AES key held by Android Keystore; Android 5.1 uses app-private internal storage.
 - Android NSD discovery runs natively. It searches for `_androidtvremote2._tcp.`; manual IP remains necessary on networks that block multicast.
-- Trust self-signed TV certificates only within the pairing flow and scope trust to that device.
+- The pairing channel accepts the TV's self-signed certificate only during explicit user-approved pairing. The resulting certificate is stored and pinned for subsequent control-channel connections.
 - Bluetooth HID is Android-only; do not advertise generic iOS Bluetooth keyboard/mouse support.
+- Remote v2 pointer and voice controls are not advertised because this implementation does not provide those protocol features.
 
 ## Protocol reference
 
-Android TV Remote v2 uses mutual TLS and protobuf messages with varint-delimited framing. The pairing channel uses TCP 6467 and the remote-control channel uses TCP 6466. Pairing is based on a short code displayed by the TV. See the upstream protocol implementation and schema references linked from the repository documentation.
+Android TV Remote v2 uses mutual TLS and protobuf messages with varint-delimited framing. The pairing channel uses TCP 6467 and the remote-control channel uses TCP 6466. Pairing is based on a six-character hexadecimal code displayed by the TV. The client certificate and paired TV certificate are reused across app sessions.
 
 ## Adding a driver
 
