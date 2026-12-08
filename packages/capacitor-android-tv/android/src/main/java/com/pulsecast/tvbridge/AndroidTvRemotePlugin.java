@@ -288,9 +288,9 @@ public class AndroidTvRemotePlugin extends Plugin {
     @PluginMethod
     public void cancelPairing(PluginCall call) {
         String sessionId = call.getString("sessionId");
-        PairingState state = sessionId == null ? null : pairing.remove(sessionId);
+        PairingState state = sessionId == null ? null : pairingSessions.remove(sessionId);
         if (state != null) {
-            io.execute(() -> {
+            ioExecutor.execute(() -> {
                 try { state.socket.close(); } catch (Exception ignored) { }
                 call.resolve();
             });
@@ -327,7 +327,7 @@ public class AndroidTvRemotePlugin extends Plugin {
                 while (!ready && System.currentTimeMillis() < deadline) {
                     byte[] message = ProtoWire.readDelimited(input);
                     if (message == null) throw new IllegalStateException("TV closed the Remote v2 control channel.");
-                    checkStatus(message);
+                    checkOuterStatus(message);
                     for (ProtoWire.Field field : ProtoWire.fields(message)) {
                         if (field.number == 1 && field.wireType == 2) {
                             int supported = (int) ProtoWire.firstVarint(field.bytes, 1, 0);
