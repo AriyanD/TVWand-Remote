@@ -54,5 +54,7 @@ export interface AndroidTvDiscoveryPlugin {
   sendAction(options: { action: string }): Promise<void>;
   sendKey(options: { key: string; modifiers?: { ctrl?: boolean; shift?: boolean; alt?: boolean } }): Promise<void>;
   sendText(options: { text: string }): Promise<void>;
+  startVoice(): Promise<void>;
+  stopVoice(): Promise<void>;
   addListener(eventName: 'connectionLost', listenerFunc: (event: { reason?: string }) => void): Promise<{ remove(): Promise<void> }>;
 }
