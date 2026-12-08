@@ -1,3 +1,5 @@
+import type { Plugin } from '@capacitor/core';
+
 export interface AndroidTvDevice {
   name: string;
   host: string;
@@ -18,7 +20,7 @@ export interface AndroidTvCapabilities {
   paste: boolean;
 }
 
-export interface AndroidTvDiscoveryPlugin {
+export interface AndroidTvDiscoveryPlugin extends Plugin {
   discover(options?: { timeoutMs?: number }): Promise<{ devices: AndroidTvDevice[] }>;
   isPaired(options: { host: string }): Promise<{ paired: boolean }>;
   beginPairing(options: { host: string }): Promise<{ sessionId: string; host: string; codeLength: number }>;
