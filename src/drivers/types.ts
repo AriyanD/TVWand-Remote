@@ -13,11 +13,18 @@ export interface TvDevice {
   model?: string;
 }
 
+export interface TvPairingSession {
+  sessionId: string;
+}
+
 export interface TvDriver {
   readonly id: TvProtocol;
   readonly displayName: string;
   readonly transports: readonly TvTransport[];
   discover(signal?: AbortSignal): Promise<TvDevice[]>;
   connect(device: TvDevice, signal?: AbortSignal): Promise<RemoteClient>;
+  isPaired?(device: TvDevice): Promise<boolean>;
+  beginPairing?(device: TvDevice): Promise<TvPairingSession>;
+  completePairing?(device: TvDevice, sessionId: string, code: string): Promise<void>;
   disconnect?(): Promise<void>;
 }
