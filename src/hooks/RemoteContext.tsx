@@ -26,6 +26,21 @@ const FEEDBACK_MS = 2800;
 
 interface UnsupportedDialogState { title: string; message: string }
 
+function capabilityFallback(capability: keyof RemoteCapabilities): string {
+  switch (capability) {
+    case 'pointer': return 'Use the on-screen D-pad and OK button to navigate instead.';
+    case 'voice': return 'Use the microphone button on your physical TV remote.';
+    case 'input': return 'Use the Input or Source button on your physical TV remote.';
+    case 'volume': return 'Use the volume buttons on your physical TV remote.';
+    case 'channel': return 'Use the channel buttons on your physical TV remote.';
+    case 'media': return 'Use the playback controls on your physical TV remote.';
+    case 'power': return 'Use the physical TV remote or the TV power button.';
+    case 'text': return 'Use the TV on-screen keyboard or a keyboard paired directly with the TV.';
+    case 'paste': return 'Use the on-screen keyboard to enter the text manually.';
+    case 'dpad': return 'Use the physical TV remote for navigation on this device.';
+  }
+}
+
 const ACTION_CAPABILITY: Record<RemoteAction, keyof RemoteCapabilities> = {
   power: 'power', back: 'dpad', forward: 'dpad', home: 'dpad', menu: 'dpad',
   input: 'input', voice: 'voice', up: 'dpad', down: 'dpad', left: 'dpad',
@@ -57,7 +72,7 @@ export function RemoteProvider({ client, children }: { client?: RemoteClient; ch
     action: (action) => {
       const capability = ACTION_CAPABILITY[action];
       if (!supports(capability)) {
-        show(`${ACTION_LABELS[action]} is not supported by this TV`);
+        setUnsupportedDialog({ title: `${ACTION_LABELS[action]} unavailable`, message: capabilityFallback(capability) });
         return;
       }
       activeClient.sendAction(action);
@@ -65,13 +80,13 @@ export function RemoteProvider({ client, children }: { client?: RemoteClient; ch
       show(connection.status === 'demo' ? `Demo • ${ACTION_LABELS[action]}` : ACTION_LABELS[action]);
     },
     key: (key, label, modifiers) => {
-      if (!supports('text')) { show('Text input is not supported by this TV'); return; }
+      if (!supports('text')) { setUnsupportedDialog({ title: 'Text input unavailable', message: capabilityFallback('text') }); return; }
       activeClient.sendKey(key, modifiers);
       tap();
       show(`Key: ${modifiers?.ctrl ? 'Ctrl+' : ''}${label ?? key}`);
     },
     click: (button) => {
-      if (!supports('pointer')) { show('Pointer control is not supported by this TV'); return; }
+      if (!supports('pointer')) { setUnsupportedDialog({ title: 'Pointer control unavailable', message: capabilityFallback('pointer') }); return; }
       activeClient.click(button);
       tap();
       show(button === 'left' ? 'Left Click' : 'Right Click');
@@ -80,7 +95,7 @@ export function RemoteProvider({ client, children }: { client?: RemoteClient; ch
       if (supports('pointer')) activeClient.movePointer(dx, dy);
     },
     pasteClipboard: async () => {
-      if (!supports('paste') || !supports('text')) { show('Text paste is not supported by this TV'); return; }
+      if (!supports('paste') || !supports('text')) { setUnsupportedDialog({ title: 'Clipboard paste unavailable', message: capabilityFallback('paste') }); return; }
       try {
         const value = await navigator.clipboard.readText();
         if (value) activeClient.sendText(value);
