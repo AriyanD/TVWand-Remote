@@ -25,7 +25,8 @@ const waitForConnection = async (address: string): Promise<void> => {
       });
       timeout = setTimeout(() => reject(new Error('Timed out waiting for the TV to finish the Bluetooth HID connection.')), 15000);
       try {
-        await BluetoothHidRemote.connect({ address });
+        const result = await BluetoothHidRemote.connect({ address });
+        if (result.connected) resolve();
       } catch (error) {
         reject(error);
       }
