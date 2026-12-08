@@ -5,13 +5,6 @@ import android.os.Build;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 
-import org.bouncycastle.asn1.x500.X500Name;
-import org.bouncycastle.cert.X509CertificateHolder;
-import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
-import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
-import org.bouncycastle.operator.ContentSigner;
-import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
-
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -24,13 +17,19 @@ import java.security.KeyPairGenerator;
 import java.security.KeyStore;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.security.Signature;
+import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
+import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.Locale;
+import java.util.TimeZone;
 
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
+import javax.security.auth.x500.X500Principal;
 
 /**
  * Persists the Remote v2 client identity and each paired TV certificate.
@@ -38,11 +37,13 @@ import javax.crypto.spec.GCMParameterSpec;
  * Android 5.1 falls back to the app-private files directory, which is still sandboxed.
  */
 final class AndroidTvIdentity {
-    private static final String KEY_ALIAS = "pulsecast.remote.v2.identity";
     private static final String CLIENT_ALIAS = "pulsecast-client";
     private static final char[] STORE_PASSWORD = "PulseCastRemoteIdentityV1".toCharArray();
     private static final String FILE_NAME = "pulsecast-android-tv-identity.bin";
     private static final String AES_ALIAS = "pulsecast-remote-v2-storage";
+    private static final byte[] SHA256_WITH_RSA_OID = new byte[]{
+        0x2A, (byte) 0x86, 0x48, (byte) 0x86, (byte) 0xF7, 0x0D, 0x01, 0x01, 0x0B
+    };
     private final Context context;
 
     AndroidTvIdentity(Context context) {
@@ -116,27 +117,75 @@ final class AndroidTvIdentity {
         return generator.generateKeyPair();
     }
 
+    /** Builds a minimal self-signed X.509 v3 certificate using the platform JCA APIs. */
     private X509Certificate createCertificate(KeyPair pair) throws Exception {
         long now = System.currentTimeMillis();
-        X500Name subject = new X500Name("CN=PulseCast Remote");
+        X500Principal subject = new X500Principal("CN=PulseCast Remote");
         BigInteger serial = new BigInteger(96, new SecureRandom()).abs().add(BigInteger.ONE);
-        JcaX509v3CertificateBuilder builder = new JcaX509v3CertificateBuilder(
-            subject,
-            serial,
-            new Date(now - 24L * 60L * 60L * 1000L),
-            new Date(now + 10L * 365L * 24L * 60L * 60L * 1000L),
-            subject,
-            pair.getPublic()
+        byte[] algorithm = derSequence(derValue(0x06, SHA256_WITH_RSA_OID), derValue(0x05, new byte[0]));
+        byte[] validity = derSequence(
+            derUtcTime(new Date(now - 24L * 60L * 60L * 1000L)),
+            derUtcTime(new Date(now + 10L * 365L * 24L * 60L * 60L * 1000L))
         );
-        ContentSigner signer = new JcaContentSignerBuilder("SHA256withRSA").build(pair.getPrivate());
-        X509CertificateHolder holder = builder.build(signer);
-        return new JcaX509CertificateConverter().getCertificate(holder);
+        byte[] tbs = derSequence(
+            derValue(0xA0, derInteger(BigInteger.valueOf(2))),
+            derInteger(serial),
+            algorithm,
+            subject.getEncoded(),
+            validity,
+            subject.getEncoded(),
+            pair.getPublic().getEncoded()
+        );
+
+        Signature signer = Signature.getInstance("SHA256withRSA");
+        signer.initSign(pair.getPrivate());
+        signer.update(tbs);
+        byte[] signature = signer.sign();
+        byte[] certificateDer = derSequence(tbs, algorithm, derValue(0x03, concat(new byte[]{0}, signature)));
+        return (X509Certificate) CertificateFactory.getInstance("X.509")
+            .generateCertificate(new ByteArrayInputStream(certificateDer));
+    }
+
+    private byte[] derInteger(BigInteger value) {
+        return derValue(0x02, value.toByteArray());
+    }
+
+    private byte[] derUtcTime(Date value) {
+        SimpleDateFormat format = new SimpleDateFormat("yyMMddHHmmss'Z'", Locale.US);
+        format.setTimeZone(TimeZone.getTimeZone("UTC"));
+        return derValue(0x17, format.format(value).getBytes(StandardCharsets.US_ASCII));
+    }
+
+    private byte[] derSequence(byte[]... values) {
+        return derValue(0x30, concat(values));
+    }
+
+    private byte[] derValue(int tag, byte[] value) {
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        output.write(tag);
+        int length = value.length;
+        if (length < 128) {
+            output.write(length);
+        } else {
+            int bytes = 0;
+            int remaining = length;
+            while (remaining > 0) { bytes++; remaining >>>= 8; }
+            output.write(0x80 | bytes);
+            for (int i = bytes - 1; i >= 0; i--) output.write((length >>> (8 * i)) & 0xFF);
+        }
+        output.write(value, 0, value.length);
+        return output.toByteArray();
+    }
+
+    private byte[] concat(byte[]... values) {
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        for (byte[] value : values) output.write(value, 0, value.length);
+        return output.toByteArray();
     }
 
     private byte[] encrypt(byte[] clear) throws Exception {
-        SecretKey key = storageKey();
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-        cipher.init(Cipher.ENCRYPT_MODE, key);
+        cipher.init(Cipher.ENCRYPT_MODE, storageKey());
         byte[] iv = cipher.getIV();
         byte[] encrypted = cipher.doFinal(clear);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -176,7 +225,7 @@ final class AndroidTvIdentity {
     private String serverAlias(String host) throws Exception {
         byte[] digest = MessageDigest.getInstance("SHA-256").digest(host.trim().toLowerCase().getBytes(StandardCharsets.UTF_8));
         StringBuilder out = new StringBuilder("tv-");
-        for (byte value : digest) out.append(String.format("%02x", value & 0xFF));
+        for (byte value : digest) out.append(String.format(Locale.US, "%02x", value & 0xFF));
         return out.toString();
     }
 
