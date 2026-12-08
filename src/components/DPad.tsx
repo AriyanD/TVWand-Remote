@@ -2,6 +2,7 @@ import { useRemote } from '../hooks/RemoteContext';
 import { cx } from '../lib/cx';
 import type { RemoteAction } from '../lib/remote';
 import { IconButton } from './IconButton';
+import { Icon } from './Icon';
 
 const VOICE_FALLBACK = 'Voice search is not available through the current TV connection. Use the microphone button on your physical TV remote to start voice search.';
 
@@ -40,14 +41,14 @@ export function DPad() {
           type="button"
           aria-label="Hold to speak"
           title={remote.capabilities.voice ? 'Hold to speak' : VOICE_FALLBACK}
-          onPointerDown={(event) => { if (!remote.capabilities.voice) { remote.unsupported('Voice search unavailable', VOICE_FALLBACK); return; } event.currentTarget.setPointerCapture(event.pointerId); remote.startVoice(); }}
-          onPointerUp={() => remote.stopVoice()}
-          onPointerCancel={() => remote.stopVoice()}
-          onLostPointerCapture={() => remote.stopVoice()}
+          onPointerDown={(event) => { if (!remote.capabilities.voice) { remote.unsupported('Voice search unavailable', VOICE_FALLBACK); return; } event.currentTarget.setPointerCapture(event.pointerId); void remote.startVoice(); }}
+          onPointerUp={() => { void remote.stopVoice(); }}
+          onPointerCancel={() => { void remote.stopVoice(); }}
+          onLostPointerCapture={() => { void remote.stopVoice(); }}
           onContextMenu={(event) => event.preventDefault()}
           className={cx("flex h-8 w-full items-center justify-center rounded-lg bg-light-primary text-light-on-primary active:scale-95 dark:bg-dark-primary dark:text-dark-on-primary", !remote.capabilities.voice && "cursor-not-allowed opacity-40 grayscale")}
         >
-          <span className="material-symbols-rounded text-[18px]">mic</span>
+          <Icon name="mic" size={18} />
         </button>
       </div>
 
