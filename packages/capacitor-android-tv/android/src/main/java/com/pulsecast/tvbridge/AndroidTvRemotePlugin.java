@@ -1,6 +1,10 @@
 package com.pulsecast.tvbridge;
 
+import android.Manifest;
 import android.content.Context;
+import android.media.AudioFormat;
+import android.media.AudioRecord;
+import android.media.MediaRecorder;
 import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;
 import android.net.wifi.WifiManager;
@@ -14,6 +18,8 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 
 import java.io.InputStream;
 import java.io.BufferedReader;
@@ -52,13 +58,13 @@ import javax.net.ssl.SSLSocket;
 import javax.net.ssl.SSLSocketFactory;
 import javax.net.ssl.X509TrustManager;
 
-@CapacitorPlugin(name = "AndroidTvRemote")
+@CapacitorPlugin(name = "AndroidTvRemote", permissions = { @Permission(alias = "recordAudio", strings = { Manifest.permission.RECORD_AUDIO }) })
 public class AndroidTvRemotePlugin extends Plugin {
     private static final String SERVICE_TYPE = "_androidtvremote2._tcp.";
     private static final int PAIRING_PORT = 6467;
     private static final int REMOTE_PORT = 6466;
     private static final int STATUS_OK = 200;
-    private static final int REQUESTED_FEATURES = 1 | 2 | 4 | 32 | 64;
+    private static final int REQUESTED_FEATURES = 1 | 2 | 4 | 8 | 32 | 64;
     private static final char[] IDENTITY_PASSWORD = "PulseCastRemoteIdentityV1".toCharArray();
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -73,6 +79,12 @@ public class AndroidTvRemotePlugin extends Plugin {
     private volatile int imeCounter;
     private volatile int imeFieldCounter;
     private Thread remoteReader;
+    private final Object voiceMonitor = new Object();
+    private volatile int pendingVoiceSessionId = -1;
+    private volatile int activeVoiceSessionId = -1;
+    private volatile boolean voiceRecording = false;
+    private AudioRecord voiceRecorder;
+    private Thread voiceThread;
 
     private static final class PairingState {
         final String id;
@@ -487,7 +499,7 @@ public class AndroidTvRemotePlugin extends Plugin {
                 result.put("pointer", false);
                 result.put("text", (negotiated & (2 | 4)) != 0);
                 result.put("power", (negotiated & (2 | 32)) != 0);
-                result.put("voice", false);
+                result.put("voice", (negotiated & 8) != 0);
                 result.put("input", (negotiated & 2) != 0);
                 result.put("paste", false);
                 call.resolve(result);
@@ -571,6 +583,119 @@ public class AndroidTvRemotePlugin extends Plugin {
         });
     }
 
+    @PluginMethod
+    public void startVoice(PluginCall call) {
+        if ((activeFeatures & 8) == 0 || !remoteRunning.get()) {
+            call.reject("Voice audio is not supported by this TV connection.", "VOICE_UNSUPPORTED");
+            return;
+        }
+        if (voiceRecording || activeVoiceSessionId >= 0) {
+            call.reject("A voice session is already active.", "VOICE_ALREADY_ACTIVE");
+            return;
+        }
+        if (getPermissionState("recordAudio") != com.getcapacitor.PermissionState.GRANTED) {
+            requestPermissionForAlias("recordAudio", call, "startVoicePermissionCallback");
+            return;
+        }
+        startVoiceInternal(call);
+    }
+
+    @PermissionCallback
+    private void startVoicePermissionCallback(PluginCall call) {
+        if (getPermissionState("recordAudio") != com.getcapacitor.PermissionState.GRANTED) {
+            call.reject("Microphone permission is required for TV voice search.", "MICROPHONE_PERMISSION_DENIED");
+            return;
+        }
+        startVoiceInternal(call);
+    }
+
+    private void startVoiceInternal(PluginCall call) {
+        ioExecutor.execute(() -> {
+            try {
+                synchronized (voiceMonitor) { pendingVoiceSessionId = -1; }
+                sendKeyInjection(84, 3); // KEYCODE_SEARCH asks the TV to open a voice session.
+                long deadline = System.currentTimeMillis() + 2200;
+                int sessionId = -1;
+                synchronized (voiceMonitor) {
+                    while (pendingVoiceSessionId < 0 && System.currentTimeMillis() < deadline) {
+                        voiceMonitor.wait(Math.max(1, deadline - System.currentTimeMillis()));
+                    }
+                    sessionId = pendingVoiceSessionId;
+                }
+                if (sessionId < 0) throw new IllegalStateException("The TV did not start a voice session.");
+                sendRemote(ProtoWire.outer(30, ProtoWire.varintField(1, sessionId)));
+
+                int sampleRate = 8000;
+                int minBuffer = AudioRecord.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
+                if (minBuffer <= 0) throw new IllegalStateException("This phone does not support 8 kHz microphone capture.");
+                int bufferSize = Math.max(minBuffer, 16384);
+                AudioRecord recorder = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                    sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bufferSize);
+                if (recorder.getState() != AudioRecord.STATE_INITIALIZED) {
+                    recorder.release();
+                    throw new IllegalStateException("Android could not initialize the microphone.");
+                }
+                voiceRecorder = recorder;
+                activeVoiceSessionId = sessionId;
+                voiceRecording = true;
+                recorder.startRecording();
+                voiceThread = new Thread(() -> streamVoiceAudio(recorder, sessionId), "pulsecast-tv-voice");
+                voiceThread.setDaemon(true);
+                voiceThread.start();
+                call.resolve();
+            } catch (Exception exception) {
+                stopVoiceCapture(false);
+                call.reject("Could not start voice search: " + safeMessage(exception), "VOICE_START_FAILED", exception);
+            }
+        });
+    }
+
+    private void streamVoiceAudio(AudioRecord recorder, int sessionId) {
+        byte[] chunk = new byte[8192];
+        try {
+            while (voiceRecording && remoteRunning.get()) {
+                int offset = 0;
+                while (offset < chunk.length && voiceRecording) {
+                    int count = recorder.read(chunk, offset, chunk.length - offset);
+                    if (count < 0) throw new IllegalStateException("Microphone capture stopped unexpectedly.");
+                    if (count == 0) continue;
+                    offset += count;
+                }
+                if (!voiceRecording) break;
+                byte[] samples = Arrays.copyOf(chunk, chunk.length);
+                byte[] payload = ProtoWire.concat(ProtoWire.varintField(1, sessionId), ProtoWire.bytesField(2, samples));
+                sendRemote(ProtoWire.outer(31, payload));
+            }
+        } catch (Exception exception) {
+            JSObject event = new JSObject();
+            event.put("message", "Voice audio stream stopped: " + safeMessage(exception));
+            notifyListeners("voiceError", event);
+        } finally {
+            stopVoiceCapture(true);
+        }
+    }
+
+    @PluginMethod
+    public void stopVoice(PluginCall call) {
+        stopVoiceCapture(true);
+        call.resolve();
+    }
+
+    private synchronized void stopVoiceCapture(boolean sendEnd) {
+        voiceRecording = false;
+        AudioRecord recorder = voiceRecorder;
+        voiceRecorder = null;
+        if (recorder != null) {
+            try { if (recorder.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) recorder.stop(); } catch (Exception ignored) { }
+            try { recorder.release(); } catch (Exception ignored) { }
+        }
+        int sessionId = activeVoiceSessionId;
+        activeVoiceSessionId = -1;
+        if (sendEnd && sessionId >= 0 && remoteRunning.get()) {
+            try { sendRemote(ProtoWire.outer(32, ProtoWire.varintField(1, sessionId))); } catch (Exception ignored) { }
+        }
+    }
+
     private void startRemoteReader(SSLSocket socket, InputStream input) {
         remoteReader = new Thread(() -> {
             String reason = "The TV closed the remote connection.";
@@ -605,6 +730,12 @@ public class AndroidTvRemotePlugin extends Plugin {
                 synchronized (remoteWriteLock) {
                     imeCounter = (int) ProtoWire.firstVarint(field.bytes, 1, imeCounter);
                     imeFieldCounter = (int) ProtoWire.firstVarint(field.bytes, 2, imeFieldCounter);
+                }
+            } else if (field.number == 30 && field.wireType == 2) {
+                int sessionId = (int) ProtoWire.firstVarint(field.bytes, 1, -1);
+                synchronized (voiceMonitor) {
+                    pendingVoiceSessionId = sessionId;
+                    voiceMonitor.notifyAll();
                 }
             } else if (field.number == 50 && field.wireType == 2) {
                 JSObject volume = new JSObject();
@@ -673,6 +804,7 @@ public class AndroidTvRemotePlugin extends Plugin {
     }
 
     private void closeRemoteSession() {
+        stopVoiceCapture(true);
         remoteRunning.set(false);
         SSLSocket socket = remoteSocket;
         remoteSocket = null;
