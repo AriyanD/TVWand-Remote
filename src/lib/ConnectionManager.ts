@@ -81,6 +81,11 @@ export class ConnectionManager {
     return driver.beginPairing(device);
   }
 
+  async cancelPairing(device: TvDevice, sessionId: string): Promise<void> {
+    const driver = this.drivers.get(device.protocol);
+    await driver?.cancelPairing?.(device, sessionId);
+  }
+
   async completePairing(device: TvDevice, sessionId: string, code: string): Promise<void> {
     const driver = this.drivers.get(device.protocol);
     if (!driver?.completePairing) throw new Error(`${driver?.displayName ?? device.protocol} does not support pairing in this build.`);
