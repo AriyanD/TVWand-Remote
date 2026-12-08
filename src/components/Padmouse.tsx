@@ -15,6 +15,7 @@ const SENSITIVITY = 1.6;
 const TAP_MAX_MS = 220;
 const TAP_MAX_DISTANCE = 6;
 const POINTER_FADE_MS = 1100;
+const POINTER_FALLBACK = 'Android TV Remote v2 does not support mouse-pointer movement or trackpad clicks. Use the on-screen D-pad and OK button to navigate the TV instead.';
 
 interface Dot {
   x: number;
@@ -38,6 +39,7 @@ function FeedbackPill() {
 
 export function Padmouse() {
   const remote = useRemote();
+  const pointerSupported = remote.capabilities.pointer;
   const surfaceRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pointer = useRef({ x: -999, y: -999, active: false });
@@ -133,6 +135,7 @@ export function Padmouse() {
   };
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (!pointerSupported) { remote.unsupported('Trackpad unavailable', POINTER_FALLBACK); return; }
     e.currentTarget.setPointerCapture(e.pointerId);
     track(e);
     gesture.current = {
@@ -147,6 +150,7 @@ export function Padmouse() {
   };
 
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (!pointerSupported) return;
     track(e);
     const g = gesture.current;
     if (!g.down) return;
@@ -159,6 +163,7 @@ export function Padmouse() {
   };
 
   const endGesture = (e: PointerEvent<HTMLDivElement>, cancelled: boolean) => {
+    if (!pointerSupported) return;
     const g = gesture.current;
     if (g.down && !cancelled) {
       const isTap = performance.now() - g.startT < TAP_MAX_MS && g.moved < TAP_MAX_DISTANCE;
@@ -179,7 +184,7 @@ export function Padmouse() {
   return (
     <section
       aria-label="Trackpad"
-      className="relative flex h-full min-h-0 w-full flex-col overflow-hidden rounded-lg border border-light-outline-variant bg-light-surface-container-low dark:border-dark-outline-variant dark:bg-dark-surface-container-low"
+      className={cx('relative flex h-full min-h-0 w-full flex-col overflow-hidden rounded-lg border border-light-outline-variant bg-light-surface-container-low dark:border-dark-outline-variant dark:bg-dark-surface-container-low', !pointerSupported && 'opacity-50')}
     >
       <div
         ref={surfaceRef}
@@ -203,8 +208,8 @@ export function Padmouse() {
           <button
             key={side}
             type="button"
-            onClick={() => remote.click(side)}
-            className="h-8 font-label text-label-sm text-light-on-surface-variant transition-colors duration-key-press hover:bg-light-surface-container active:bg-light-surface-container-high focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container dark:active:bg-dark-surface-container-high"
+            onClick={() => pointerSupported ? remote.click(side) : remote.unsupported('Trackpad unavailable', POINTER_FALLBACK)}
+            className={cx("h-8 font-label text-label-sm text-light-on-surface-variant transition-colors duration-key-press hover:bg-light-surface-container active:bg-light-surface-container-high focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container dark:active:bg-dark-surface-container-high", !pointerSupported && "cursor-not-allowed")}
           >
             {side === 'left' ? 'Left Click' : 'Right Click'}
           </button>
