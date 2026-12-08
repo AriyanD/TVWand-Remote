@@ -352,14 +352,14 @@ public class AndroidTvRemotePlugin extends Plugin {
                             long ping = ProtoWire.firstVarint(field.bytes, 1, 1);
                             ProtoWire.writeDelimited(output, ProtoWire.outer(9, ProtoWire.varintField(1, ping)));
                         } else if (field.number == 40 && field.wireType == 2) {
-                            ready = ProtoWire.firstVarint(field.bytes, 1, 0) != 0;
-                            if (!ready) throw new IllegalStateException("TV did not activate the Remote v2 session.");
+                            // RemoteStart.started is the TV power state; standby TVs still accept remote commands.
+                            ready = true;
                         }
                     }
                 }
                 if (!ready) throw new IllegalStateException("Timed out waiting for the TV to finish the Remote v2 handshake.");
 
-                socket.setSoTimeout(0);
+                socket.setSoTimeout(30000);
                 remoteSocket = socket;
                 remoteOutput = output;
                 activeFeatures = negotiated;
@@ -498,41 +498,45 @@ public class AndroidTvRemotePlugin extends Plugin {
     }
 
     private void sendTextInternal(String text) throws Exception {
-        if (!remoteRunning.get()) throw new IllegalStateException("The TV is not connected.");
-        if ((activeFeatures & 4) != 0) {
-            int caret = Math.max(0, text.length() - 1);
-            byte[] imeObject = ProtoWire.concat(
-                ProtoWire.varintField(1, caret),
-                ProtoWire.varintField(2, caret),
-                ProtoWire.stringField(3, text)
-            );
-            byte[] editInfo = ProtoWire.concat(
-                ProtoWire.varintField(1, 1),
-                ProtoWire.messageField(2, imeObject)
-            );
-            byte[] batch = ProtoWire.concat(
-                ProtoWire.varintField(1, imeCounter),
-                ProtoWire.varintField(2, imeFieldCounter),
-                ProtoWire.messageField(3, editInfo)
-            );
-            sendRemote(ProtoWire.outer(21, batch));
-            return;
-        }
-        for (int i = 0; i < text.length(); i++) {
-            KeyStroke stroke = keyStroke(text.charAt(i));
-            if (stroke == null) throw new IllegalArgumentException("This TV does not support IME text entry for that character.");
-            sendModifiedKey(stroke.keyCode, false, stroke.shift, false);
+        synchronized (remoteWriteLock) {
+            if (!remoteRunning.get()) throw new IllegalStateException("The TV is not connected.");
+            if ((activeFeatures & 4) != 0) {
+                int caret = Math.max(0, text.length() - 1);
+                byte[] imeObject = ProtoWire.concat(
+                    ProtoWire.varintField(1, caret),
+                    ProtoWire.varintField(2, caret),
+                    ProtoWire.stringField(3, text)
+                );
+                byte[] editInfo = ProtoWire.concat(
+                    ProtoWire.varintField(1, 1),
+                    ProtoWire.messageField(2, imeObject)
+                );
+                byte[] batch = ProtoWire.concat(
+                    ProtoWire.varintField(1, imeCounter),
+                    ProtoWire.varintField(2, imeFieldCounter),
+                    ProtoWire.messageField(3, editInfo)
+                );
+                sendRemote(ProtoWire.outer(21, batch));
+                return;
+            }
+            for (int i = 0; i < text.length(); i++) {
+                KeyStroke stroke = keyStroke(text.charAt(i));
+                if (stroke == null) throw new IllegalArgumentException("This TV does not support IME text entry for that character.");
+                sendModifiedKey(stroke.keyCode, false, stroke.shift, false);
+            }
         }
     }
 
     private void sendModifiedKey(int keyCode, boolean ctrl, boolean shift, boolean alt) throws Exception {
-        if (ctrl) sendKeyInjection(113, 1);
-        if (alt) sendKeyInjection(57, 1);
-        if (shift) sendKeyInjection(59, 1);
-        sendKeyInjection(keyCode, 3);
-        if (shift) sendKeyInjection(59, 2);
-        if (alt) sendKeyInjection(57, 2);
-        if (ctrl) sendKeyInjection(113, 2);
+        synchronized (remoteWriteLock) {
+            if (ctrl) sendKeyInjection(113, 1);
+            if (alt) sendKeyInjection(57, 1);
+            if (shift) sendKeyInjection(59, 1);
+            sendKeyInjection(keyCode, 3);
+            if (shift) sendKeyInjection(59, 2);
+            if (alt) sendKeyInjection(57, 2);
+            if (ctrl) sendKeyInjection(113, 2);
+        }
     }
 
     private void sendKeyInjection(int keyCode, int direction) throws Exception {
