@@ -12,7 +12,8 @@ PulseCast keeps UI controls transport-agnostic. Protocol-specific code lives in 
 - [x] Protobuf varint framing, D-pad/navigation, volume, channel, media key injection and IME text entry
 - [x] Android Bluetooth HID Device mode: phone advertises as a keyboard/remote, TV pairs from its Bluetooth settings, then the app connects to the bonded TV
 - [x] Bluetooth HID keyboard, navigation, consumer-control, relative mouse/pointer and system-power reports
-- [x] Bluetooth HID voice-assistant activation key (triggers the TV's own assistant; does not transmit microphone audio from the phone)
+- [x] Android TV Remote v2 voice sessions: hold-to-talk microphone streaming (PCM 16-bit mono at 8 kHz) when the TV advertises voice support
+- [x] Bluetooth HID voice-assistant activation key only; Bluetooth HID itself does not transmit microphone audio
 - [ ] Physical Android TV / Google TV validation, including reconnect behaviour across TV models
 - [ ] Physical Bluetooth HID validation across phone chipsets and TV brands
 - [ ] Samsung Tizen WebSocket pairing and key/text input
@@ -23,7 +24,7 @@ PulseCast keeps UI controls transport-agnostic. Protocol-specific code lives in 
 
 **Important:** Bluetooth HID requires Android 9+ and a phone whose Bluetooth stack exposes the HID Device profile. The phone must be made discoverable, and pairing is initiated from the TV's Bluetooth settings. Android 12+ also requires the Nearby Devices runtime permission. The app cannot silently pair with a TV or guarantee every TV accepts a generic HID keyboard. Bluetooth keyboard text entry currently uses a US keyboard layout; unsupported characters are rejected rather than silently corrupted. Mouse movement uses relative HID reports and supports left/right clicks. Voice sends the standard Consumer Control Voice Command usage to request the TV's own voice-assistant UI; generic Bluetooth HID does not carry microphone audio from the phone. Channel, input, power and voice actions depend on the TV firmware recognizing their standard HID usages. The current Bluetooth implementation has not yet been validated on physical hardware.
 
-The Android TV Remote v2 code path compiles, but has not yet been verified against a physical TV. A successful CI build is not hardware validation. The Android TV Remote v2 driver reports pointer and voice capabilities as unavailable rather than simulating them. The current UI dims those controls and explains the supported alternative when tapped. Roku ECP discovery and basic key/text transport are implemented on Android, but still need physical-device validation; Roku pointer and voice capabilities are not advertised.
+The Android TV Remote v2 code path compiles, but has not yet been verified against a physical TV. A successful CI build is not hardware validation. The Android TV Remote v2 driver advertises voice only when the TV negotiates the voice feature; hold the microphone button to stream phone microphone audio. Android microphone permission is requested on first use. Pointer remains unavailable. The current UI dims those controls and explains the supported alternative when tapped. Roku ECP discovery and basic key/text transport are implemented on Android, but still need physical-device validation; Roku pointer and voice capabilities are not advertised.
 
 ## Android setup
 
@@ -46,11 +47,11 @@ The local plugin is installed from `packages/capacitor-android-tv` and is auto-r
 - Android NSD discovery runs natively. It searches for `_androidtvremote2._tcp.`; manual IP remains necessary on networks that block multicast.
 - The pairing channel accepts the TV's self-signed certificate only during explicit user-approved pairing. The resulting certificate is stored and pinned for subsequent control-channel connections.
 - Bluetooth HID is Android-only. It uses Android's public HID Device profile; it does not attempt to bypass system pairing or permission prompts.
-- Remote v2 pointer and voice controls are not advertised because this implementation does not provide those protocol features.
+- Remote v2 voice is negotiated per TV and streams microphone audio only while the user holds the in-app microphone button; audio data is not logged or persisted. Bluetooth HID only sends an assistant activation key and does not provide microphone audio. Remote v2 pointer remains unavailable.
 
 ## Protocol reference
 
-Android TV Remote v2 uses mutual TLS and protobuf messages with varint-delimited framing. The pairing channel uses TCP 6467 and the remote-control channel uses TCP 6466. Pairing is based on a six-character hexadecimal code displayed by the TV. The client certificate and paired TV certificate are reused across app sessions.
+Android TV Remote v2 uses mutual TLS and protobuf messages with varint-delimited framing. The pairing channel uses TCP 6467 and the remote-control channel uses TCP 6466. Voice uses the negotiated Remote v2 voice session messages and streams 16-bit mono PCM at 8 kHz while the user holds the microphone control. Pairing is based on a six-character hexadecimal code displayed by the TV. The client certificate and paired TV certificate are reused across app sessions.
 
 ## Adding a driver
 
