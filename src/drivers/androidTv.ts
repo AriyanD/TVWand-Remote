@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import type { PluginListenerHandle } from '@capacitor/core';
 import { AndroidTvDiscovery } from '@pulsecast/capacitor-android-tv';
+import type { AndroidTvCapabilities } from '@pulsecast/capacitor-android-tv';
 import type { TvDevice, TvDriver } from './types';
 import type { RemoteClient } from '../lib/remote';
 import { connectionManager } from '../lib/ConnectionManager';
@@ -57,7 +58,7 @@ export const androidTvDriver: TvDriver = {
       void listener?.remove();
       connectionManager.handleConnectionLost(reason);
     });
-    let capabilities;
+    let capabilities: AndroidTvCapabilities;
     try {
       capabilities = await AndroidTvDiscovery.connect({ host: requireHost(device) });
     } catch (error) {
