@@ -15,10 +15,9 @@ import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
-import com.getcapacitor.PermissionCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
-import com.getcapacitor.annotation.PermissionCallback as CapacitorPermissionCallback;
+import com.getcapacitor.annotation.PermissionCallback;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -46,10 +45,9 @@ public class BluetoothHidPlugin extends Plugin {
         (byte)0x29,(byte)0x65,(byte)0x81,(byte)0x00,(byte)0xC0,
         (byte)0x05,(byte)0x0C,(byte)0x09,(byte)0x01,(byte)0xA1,(byte)0x01,
         (byte)0x85,(byte)0x02,(byte)0x15,(byte)0x00,(byte)0x25,(byte)0x01,
-        (byte)0x09,(byte)0xE9,(byte)0x09,(byte)0xEA,(byte)0x09,(byte)0xE2,
-        (byte)0x09,(byte)0xCD,(byte)0x09,(byte)0xB5,(byte)0x09,(byte)0xB6,
-        (byte)0x09,(byte)0xB7,(byte)0x09,(byte)0xB8,(byte)0x75,(byte)0x01,
-        (byte)0x95,(byte)0x08,(byte)0x81,(byte)0x02,(byte)0xC0
+        (byte)0x09,(byte)0x01,(byte)0x15,(byte)0x00,(byte)0x26,(byte)0xFF,(byte)0x03,
+        (byte)0x19,(byte)0x00,(byte)0x2A,(byte)0xFF,(byte)0x03,(byte)0x75,(byte)0x10,
+        (byte)0x95,(byte)0x01,(byte)0x81,(byte)0x00,(byte)0xC0
     };
 
     private BluetoothAdapter adapter;
