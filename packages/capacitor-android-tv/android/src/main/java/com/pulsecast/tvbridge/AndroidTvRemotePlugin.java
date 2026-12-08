@@ -462,6 +462,7 @@ public class AndroidTvRemotePlugin extends Plugin {
 
     private void startRemoteReader(SSLSocket socket, InputStream input) {
         remoteReader = new Thread(() -> {
+            String reason = "The TV closed the remote connection.";
             try {
                 while (remoteRunning.get() && !socket.isClosed()) {
                     byte[] message = ProtoWire.readDelimited(input);
@@ -469,10 +470,15 @@ public class AndroidTvRemotePlugin extends Plugin {
                     checkStatus(message);
                     handleRemoteMessage(message);
                 }
-            } catch (Exception ignored) {
-                // A lost socket is surfaced by the next failed command; saved credentials remain intact.
+            } catch (Exception exception) {
+                reason = safeMessage(exception);
             } finally {
-                if (remoteSocket == socket) closeRemoteSession();
+                if (remoteSocket == socket && remoteRunning.get()) {
+                    closeRemoteSession();
+                    JSObject event = new JSObject();
+                    event.put("reason", reason);
+                    notifyListeners("connectionLost", event);
+                }
             }
         }, "pulsecast-android-tv-reader");
         remoteReader.setDaemon(true);
