@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { useHoldRepeat } from '../hooks/useHoldRepeat';
@@ -11,7 +11,7 @@ import { Icon } from './Icon';
 type KeyVariant = 'key' | 'modifier' | 'active' | 'primary';
 
 const KEY_BASE =
-  'flex h-10 min-w-0 items-center justify-center rounded-sm transition-transform duration-key-press active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent';
+  'remote-keyboard-key flex h-10 min-w-0 items-center justify-center rounded-sm transition-all duration-150 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent';
 
 const KEY_VARIANTS: Record<KeyVariant, string> = {
   key: 'bg-light-surface-container-highest text-light-on-surface dark:bg-dark-surface-container-highest dark:text-dark-on-surface',
@@ -32,14 +32,30 @@ interface KeyProps {
 }
 
 function Key({ label, onPress, variant = 'key', grow = 1, repeat = false, disabled = false, children }: KeyProps) {
-  const handlers = useHoldRepeat(onPress, repeat);
+  const [pressed, setPressed] = useState(false);
+  const pressedTimer = useRef<number>();
+  const trigger = () => {
+    setPressed(true);
+    window.clearTimeout(pressedTimer.current);
+    pressedTimer.current = window.setTimeout(() => setPressed(false), 180);
+    onPress();
+  };
+  const handlers = useHoldRepeat(trigger, repeat);
+
+  useEffect(() => () => window.clearTimeout(pressedTimer.current), []);
+
   return (
     <button
       type="button"
       aria-label={label}
       disabled={disabled}
       style={{ flex: `${grow} 1 0%` }}
-      className={cx(KEY_BASE, KEY_VARIANTS[variant], disabled && 'opacity-40')}
+      className={cx(
+        KEY_BASE,
+        KEY_VARIANTS[variant],
+        pressed && 'scale-[0.97] ring-2 ring-accent/70 brightness-110',
+        disabled && 'opacity-40',
+      )}
       {...handlers}
     >
       {children ?? <span className="font-label text-label-lg">{label}</span>}
@@ -54,7 +70,7 @@ const Row = ({ children, indent = false }: { children: ReactNode; indent?: boole
 export function Keyboard() {
   const remote = useRemote();
   const [layoutId, setLayoutId] = useState<LayoutId>('en');
-  const [shift, setShift] = useState(true); // matches the Stitch design (uppercase labels)
+  const [shift, setShift] = useState(true);
   const [ctrl, setCtrl] = useState(false);
   const [symbols, setSymbols] = useState(false);
 
@@ -64,7 +80,7 @@ export function Keyboard() {
 
   const send = (key: string, label?: string) => {
     remote.key(key, label, ctrl ? { ctrl: true } : undefined);
-    if (ctrl) setCtrl(false); // Ctrl is one-shot
+    if (ctrl) setCtrl(false);
   };
 
   const renderChar = (ch: string) => {
@@ -81,16 +97,11 @@ export function Keyboard() {
   return (
     <footer
       aria-label="Keyboard"
-      className="flex flex-col gap-gutter-xs rounded-lg border border-light-outline-variant bg-light-surface-container p-gutter-sm dark:border-dark-outline-variant dark:bg-dark-surface-container"
+      className="remote-keyboard flex shrink-0 flex-col gap-1 rounded-lg border border-light-outline-variant bg-light-surface-container p-1.5 dark:border-dark-outline-variant dark:bg-dark-surface-container"
     >
-      {/* Row 1: digits */}
       <Row>{layout.numbers.map(renderChar)}</Row>
-
-      {/* Rows 2–3: letters (or symbols) */}
       <Row>{rows[0].map(renderChar)}</Row>
       <Row indent={rows[1].length <= 9}>{rows[1].map(renderChar)}</Row>
-
-      {/* Row 4: Shift · letters · Backspace */}
       <Row>
         <Key
           label="Shift"
@@ -106,10 +117,8 @@ export function Keyboard() {
           <Icon name="backspace" size={18} />
         </Key>
       </Row>
-
-      {/* Row 5: Ctrl · symbols · language · Space · , · . · Enter */}
       <Row>
-        <Key label="Ctrl" variant={ctrl ? 'active' : 'modifier'} grow={1.2} onPress={() => setCtrl((c) => !c)}>
+        <Key label="Ctrl" variant={ctrl ? 'active' : 'modifier'} grow={1.1} onPress={() => setCtrl((c) => !c)}>
           <span className="font-label text-label-sm">CTRL</span>
         </Key>
         <Key label={symbols ? 'Letters' : 'Symbols'} variant="modifier" grow={1.1} onPress={() => setSymbols((s) => !s)}>

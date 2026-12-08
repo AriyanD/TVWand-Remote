@@ -20,7 +20,7 @@ interface FeedbackState { text: string; visible: boolean }
 const ActionsContext = createContext<Actions | null>(null);
 const FeedbackContext = createContext<FeedbackState>({ text: 'Ready', visible: false });
 const ConnectionContext = createContext<ConnectionSnapshot>(connectionManager.getSnapshot());
-const FEEDBACK_MS = 1400;
+const FEEDBACK_MS = 2800;
 
 const ACTION_CAPABILITY: Record<RemoteAction, keyof RemoteCapabilities> = {
   power: 'power', back: 'dpad', forward: 'dpad', home: 'dpad', menu: 'dpad',

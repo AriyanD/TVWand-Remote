@@ -16,11 +16,14 @@ function RemoteScreen() {
 
   return (
     <>
-      <div className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col gap-gutter-md bg-light-surface p-page-margin dark:bg-dark-surface" style={{
-        paddingTop: 'max(12px, env(safe-area-inset-top))',
-        paddingBottom: 'max(12px, env(safe-area-inset-bottom))',
-      }}>
-        <header className="flex flex-col gap-gutter-sm">
+      <div
+        className="remote-screen mx-auto flex h-[100dvh] max-h-[100dvh] w-full max-w-[430px] flex-col gap-2 overflow-hidden bg-light-surface px-page-margin dark:bg-dark-surface"
+        style={{
+          paddingTop: 'max(8px, env(safe-area-inset-top))',
+          paddingBottom: 'max(8px, env(safe-area-inset-bottom))',
+        }}
+      >
+        <header className="flex shrink-0 flex-col gap-2">
           <StatusBar
             tvName={connection.device?.name ?? (connection.status === 'demo' ? 'Demo mode' : 'No TV connected')}
             connectionLabel={connection.message}
@@ -29,10 +32,20 @@ function RemoteScreen() {
           />
           <TopDock />
         </header>
-        <div className="flex flex-1 items-center"><DPad /></div>
-        <main className="flex flex-col gap-gutter-md"><MediaControls /><Padmouse /></main>
+
+        <div className="shrink-0">
+          <DPad />
+        </div>
+
+        <MediaControls />
+
+        <div className="min-h-[72px] flex-1">
+          <Padmouse />
+        </div>
+
         <Keyboard />
       </div>
+
       <TvPicker
         open={pickerOpen}
         snapshot={connection}
