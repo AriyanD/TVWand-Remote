@@ -467,7 +467,7 @@ public class AndroidTvRemotePlugin extends Plugin {
                 while (remoteRunning.get() && !socket.isClosed()) {
                     byte[] message = ProtoWire.readDelimited(input);
                     if (message == null) break;
-                    checkStatus(message);
+                    checkOuterStatus(message);
                     handleRemoteMessage(message);
                 }
             } catch (Exception exception) {
