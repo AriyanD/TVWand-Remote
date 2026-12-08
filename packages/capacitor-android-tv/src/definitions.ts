@@ -32,7 +32,7 @@ export interface BluetoothHidPlugin {
   connect(options: { address: string }): Promise<{ connecting: boolean }>;
   disconnect(): Promise<void>;
   sendAction(options: { action: string }): Promise<void>;
-  sendKey(options: { key: string }): Promise<void>;
+  sendKey(options: { key: string; modifiers?: { ctrl?: boolean; shift?: boolean; alt?: boolean } }): Promise<void>;
   sendText(options: { text: string }): Promise<void>;
   addListener(eventName: 'bluetoothReady', listenerFunc: (event: { registered: boolean }) => void): Promise<{ remove(): Promise<void> }>;
   addListener(eventName: 'bluetoothConnectionChanged', listenerFunc: (event: { connected: boolean; name?: string; address?: string }) => void): Promise<{ remove(): Promise<void> }>;
