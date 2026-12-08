@@ -3,6 +3,8 @@ import { cx } from '../lib/cx';
 import type { RemoteAction } from '../lib/remote';
 import { IconButton } from './IconButton';
 
+const VOICE_FALLBACK = 'Voice search is not available through the current TV connection. Use the microphone button on your physical TV remote to start voice search.';
+
 const ARROW_CELL =
   'flex items-center justify-center rounded-full text-light-on-surface transition-transform duration-key-press ease-key-press active:scale-90 active:bg-light-surface-container-highest focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent dark:text-dark-on-surface dark:active:bg-dark-surface-container-highest';
 
@@ -33,7 +35,7 @@ export function DPad() {
       <div className="flex min-w-0 flex-col gap-1.5">
         <IconButton icon="menu" iconSize={18} label="Menu" onPress={() => remote.action('menu')} className="h-8 w-full" />
         <IconButton icon="input" iconSize={18} label="Input source" onPress={() => remote.action('input')} className="h-8 w-full" />
-        <IconButton icon="mic" iconSize={18} label="Voice search" variant="accent" onPress={() => remote.action('voice')} className="h-8 w-full" />
+        <IconButton icon="mic" iconSize={18} label="Voice search" variant="accent" onPress={() => remote.capabilities.voice ? remote.action('voice') : remote.unsupported('Voice search unavailable', VOICE_FALLBACK)} className={cx("h-8 w-full", !remote.capabilities.voice && "cursor-not-allowed opacity-40 grayscale")} />
       </div>
 
       <div className="grid h-[112px] w-[112px] max-w-full grid-cols-3 grid-rows-3 justify-self-center rounded-full border border-light-outline-variant bg-light-surface-container-high dark:border-dark-outline-variant dark:bg-dark-surface-container-high">

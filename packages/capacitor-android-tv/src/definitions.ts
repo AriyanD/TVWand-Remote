@@ -19,6 +19,8 @@ export interface AndroidTvCapabilities {
 }
 
 export interface AndroidTvDiscoveryPlugin {
+  discoverRoku(options?: { timeoutMs?: number }): Promise<{ devices: Array<{ id: string; name: string; host: string }> }>;
+  rokuCommand(options: { host: string; path: string }): Promise<void>;
   discover(options?: { timeoutMs?: number }): Promise<{ devices: AndroidTvDevice[] }>;
   isPaired(options: { host: string }): Promise<{ paired: boolean }>;
   beginPairing(options: { host: string }): Promise<{ sessionId: string; host: string; codeLength: number }>;
