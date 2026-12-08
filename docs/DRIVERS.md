@@ -37,6 +37,7 @@ The local plugin is installed from `packages/capacitor-android-tv` and is auto-r
 - Store only non-secret TV metadata in the current saved-device store.
 - Never store pairing codes, access tokens, private keys or client certificates in local storage or logs.
 - Roku discovery uses SSDP and Roku control uses the local ECP HTTP service on port 8060. Commands are restricted to ECP keypress paths; no credentials are requested or stored.
+- Roku ECP key commands require the TV's **Control by mobile apps** setting to be enabled on current Roku OS versions. Roku's current developer documentation also says ECP commands may not be sent from third-party platforms such as mobile applications; treat this driver as experimental and do not distribute it as a production feature without confirming permission or an approved alternative.
 - The Android TV client identity is persisted in an app-private PKCS12 store. On Android 6+ the store is encrypted with an AES key held by Android Keystore; Android 5.1 uses app-private internal storage.
 - Android NSD discovery runs natively. It searches for `_androidtvremote2._tcp.`; manual IP remains necessary on networks that block multicast.
 - The pairing channel accepts the TV's self-signed certificate only during explicit user-approved pairing. The resulting certificate is stored and pinned for subsequent control-channel connections.
