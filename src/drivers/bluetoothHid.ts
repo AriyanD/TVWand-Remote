@@ -42,9 +42,14 @@ export const bluetoothHidDriver: TvDriver = {
   transports: ['bluetooth'],
   async discover(signal?: AbortSignal): Promise<TvDevice[]> {
     if (Capacitor.getPlatform() !== 'android' || signal?.aborted) return [];
-    const status = await BluetoothHidRemote.getStatus();
-    if (!status.supported || !status.enabled) return [];
-    const result = await BluetoothHidRemote.listPairedDevices();
+    let result: Awaited<ReturnType<typeof BluetoothHidRemote.listPairedDevices>>;
+    try {
+      result = await BluetoothHidRemote.listPairedDevices();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '';
+      if (/turned off|disabled|not available/i.test(message)) return [];
+      throw error;
+    }
     if (signal?.aborted) return [];
     return result.devices.map((device) => ({
       id: device.id,
