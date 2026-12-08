@@ -485,8 +485,10 @@ public class AndroidTvRemotePlugin extends Plugin {
                 long ping = ProtoWire.firstVarint(field.bytes, 1, 1);
                 sendRemote(ProtoWire.outer(9, ProtoWire.varintField(1, ping)));
             } else if (field.number == 21 && field.wireType == 2) {
-                imeCounter = (int) ProtoWire.firstVarint(field.bytes, 1, imeCounter);
-                imeFieldCounter = (int) ProtoWire.firstVarint(field.bytes, 2, imeFieldCounter);
+                synchronized (remoteWriteLock) {
+                    imeCounter = (int) ProtoWire.firstVarint(field.bytes, 1, imeCounter);
+                    imeFieldCounter = (int) ProtoWire.firstVarint(field.bytes, 2, imeFieldCounter);
+                }
             } else if (field.number == 50 && field.wireType == 2) {
                 JSObject volume = new JSObject();
                 volume.put("max", (int) ProtoWire.firstVarint(field.bytes, 6, 0));
