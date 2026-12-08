@@ -2,6 +2,7 @@ import { useRemote } from '../hooks/RemoteContext';
 import { cx } from '../lib/cx';
 import type { RemoteAction } from '../lib/remote';
 import { IconButton } from './IconButton';
+import { Icon } from './Icon';
 
 const VOICE_FALLBACK = 'Voice search is not available through the current TV connection. Use the microphone button on your physical TV remote to start voice search.';
 
@@ -36,7 +37,19 @@ export function DPad() {
       <div className="flex min-w-0 flex-col gap-1.5">
         <IconButton icon="menu" iconSize={18} label="Menu" capability="dpad" onPress={() => remote.action('menu')} className="h-8 w-full" />
         <IconButton icon="input" iconSize={18} label="Input source" capability="input" onPress={() => remote.action('input')} className="h-8 w-full" />
-        <IconButton icon="mic" iconSize={18} label="Voice search" variant="accent" onPress={() => remote.capabilities.voice ? remote.action('voice') : remote.unsupported('Voice search unavailable', VOICE_FALLBACK)} className={cx("h-8 w-full", !remote.capabilities.voice && "cursor-not-allowed opacity-40 grayscale")} />
+        <button
+          type="button"
+          aria-label="Hold to speak"
+          title={remote.capabilities.voice ? 'Hold to speak' : VOICE_FALLBACK}
+          onPointerDown={(event) => { if (!remote.capabilities.voice) { remote.unsupported('Voice search unavailable', VOICE_FALLBACK); return; } event.currentTarget.setPointerCapture(event.pointerId); void remote.startVoice(); }}
+          onPointerUp={() => { void remote.stopVoice(); }}
+          onPointerCancel={() => { void remote.stopVoice(); }}
+          onLostPointerCapture={() => { void remote.stopVoice(); }}
+          onContextMenu={(event) => event.preventDefault()}
+          className={cx("flex h-8 w-full items-center justify-center rounded-lg bg-light-primary text-light-on-primary active:scale-95 dark:bg-dark-primary dark:text-dark-on-primary", !remote.capabilities.voice && "cursor-not-allowed opacity-40 grayscale")}
+        >
+          <Icon name="mic" size={18} />
+        </button>
       </div>
 
       <div className="grid h-[112px] w-[112px] max-w-full grid-cols-3 grid-rows-3 justify-self-center rounded-full border border-light-outline-variant bg-light-surface-container-high dark:border-dark-outline-variant dark:bg-dark-surface-container-high">

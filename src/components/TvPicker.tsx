@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { BluetoothHidRemote } from '@pulsecast/capacitor-android-tv';
 import { connectionManager } from '../lib/ConnectionManager';
 import type { ConnectionSnapshot } from '../lib/ConnectionManager';
 import type { TvDevice, TvProtocol } from '../drivers/types';
@@ -29,6 +31,7 @@ export function TvPicker({ open, snapshot, onClose, onDemo, onDisconnect }: TvPi
   const [error, setError] = useState('');
   const [pairing, setPairing] = useState<PairingState | null>(null);
   const [pin, setPin] = useState('');
+  const [bluetoothMessage, setBluetoothMessage] = useState('');
 
   const refresh = async () => {
     setBusy(true);
@@ -53,6 +56,20 @@ export function TvPicker({ open, snapshot, onClose, onDemo, onDisconnect }: TvPi
   }, [open]);
 
   if (!open) return null;
+
+  const startBluetooth = async () => {
+    setBusy(true);
+    setError('');
+    setBluetoothMessage('');
+    try {
+      const result = await BluetoothHidRemote.start();
+      setBluetoothMessage(result.message);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not start Bluetooth HID mode');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const connect = async (device: TvDevice) => {
     setBusy(true);
@@ -124,7 +141,7 @@ export function TvPicker({ open, snapshot, onClose, onDemo, onDisconnect }: TvPi
         <header className="sticky top-0 z-10 flex items-center justify-between border-b border-light-outline-variant bg-light-surface p-4 dark:border-dark-outline-variant dark:bg-dark-surface">
           <div>
             <h2 id="tv-picker-title" className="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface">Connect to a TV</h2>
-            <p className="mt-1 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Wi-Fi is preferred. Bluetooth availability depends on the TV and Android device.</p>
+            <p className="mt-1 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Bluetooth HID is the priority option when supported; Wi-Fi remains available as an alternative.</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="rounded-full px-3 py-2 text-light-on-surface-variant hover:bg-light-surface-container dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container">✕</button>
         </header>
@@ -161,8 +178,19 @@ export function TvPicker({ open, snapshot, onClose, onDemo, onDisconnect }: TvPi
             </section>
           ) : (
             <>
+          {Capacitor.getPlatform() === 'android' && (
+            <section className="flex flex-col gap-2 rounded-xl border border-light-primary/40 bg-light-surface-container p-3 dark:border-dark-primary/40 dark:bg-dark-surface-container">
+              <div>
+                <h3 className="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Bluetooth HID (priority connection)</h3>
+                <p className="mt-1 text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Make this phone discoverable as a Bluetooth keyboard/remote. Then open Bluetooth settings on your TV and pair with this phone.</p>
+              </div>
+              <button type="button" disabled={busy} onClick={() => void startBluetooth()} className="rounded-lg bg-light-primary px-4 py-3 font-label text-label-md text-light-on-primary disabled:opacity-50 dark:bg-dark-primary dark:text-dark-on-primary">{busy ? 'Please wait…' : 'Enable Bluetooth remote mode'}</button>
+              <button type="button" disabled={busy} onClick={() => void refresh()} className="rounded-lg border border-light-outline-variant px-4 py-2 font-label text-label-sm text-light-on-surface disabled:opacity-50 dark:border-dark-outline-variant dark:text-dark-on-surface">Refresh paired Bluetooth devices</button>
+              {bluetoothMessage && <p role="status" className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{bluetoothMessage}</p>}
+            </section>
+          )}
           <div className="flex items-center justify-between">
-            <h3 className="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Nearby TVs</h3>
+            <h3 className="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Nearby TVs / paired devices</h3>
             <button type="button" disabled={busy} onClick={() => void refresh()} className="rounded-md border border-light-outline-variant px-3 py-2 text-label-sm text-light-primary disabled:opacity-50 dark:border-dark-outline-variant dark:text-dark-primary">{busy ? 'Searching…' : 'Scan again'}</button>
           </div>
           {devices.length ? devices.map((device) => (

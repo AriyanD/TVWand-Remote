@@ -98,6 +98,8 @@ export const rokuDriver: TvDriver = {
       },
       movePointer: () => undefined,
       click: () => undefined,
+      startVoice: async () => { throw new Error('Roku ECP does not support microphone audio streaming.'); },
+      stopVoice: async () => undefined,
     };
   },
 };

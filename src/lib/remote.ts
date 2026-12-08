@@ -41,6 +41,8 @@ export interface RemoteClient {
   sendText(text: string): void;
   movePointer(dx: number, dy: number): void;
   click(button: 'left' | 'right'): void;
+  startVoice(): Promise<void>;
+  stopVoice(): Promise<void>;
 }
 
 export const ACTION_LABELS: Record<RemoteAction, string> = {
@@ -65,4 +67,6 @@ export const mockRemoteClient: RemoteClient = {
   sendText: (value) => console.debug('[PulseCast demo] text', value),
   movePointer: (dx, dy) => console.debug('[PulseCast demo] pointer', { dx, dy }),
   click: (button) => console.debug('[PulseCast demo] click', button),
+  startVoice: async () => { console.debug('[PulseCast demo] voice start'); },
+  stopVoice: async () => { console.debug('[PulseCast demo] voice stop'); },
 };

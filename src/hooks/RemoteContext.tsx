@@ -13,6 +13,8 @@ interface Actions {
   action: (action: RemoteAction) => void;
   key: (key: string, label?: string, modifiers?: KeyModifiers) => void;
   click: (button: 'left' | 'right') => void;
+  startVoice: () => void;
+  stopVoice: () => void;
   move: (dx: number, dy: number) => void;
   pasteClipboard: () => Promise<void>;
 }
@@ -85,6 +87,12 @@ export function RemoteProvider({ client, children }: { client?: RemoteClient; ch
       tap();
       show(`Key: ${modifiers?.ctrl ? 'Ctrl+' : ''}${label ?? key}`);
     },
+    startVoice: async () => {
+      if (!supports('voice')) { setUnsupportedDialog({ title: 'Voice search unavailable', message: 'This TV connection cannot stream microphone audio. Connect using Android TV Remote v2 on a supported Android TV / Google TV device.' }); return; }
+      try { await activeClient.startVoice(); show('Listening… release the microphone button to finish'); }
+      catch (error) { setUnsupportedDialog({ title: 'Could not start voice search', message: error instanceof Error ? error.message : 'Check microphone permission and try again.' }); }
+    },
+    stopVoice: async () => { if (supports('voice')) { try { await activeClient.stopVoice(); } catch { show('Voice session ended'); } } },
     click: (button) => {
       if (!supports('pointer')) { setUnsupportedDialog({ title: 'Pointer control unavailable', message: capabilityFallback('pointer') }); return; }
       activeClient.click(button);

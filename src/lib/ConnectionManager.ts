@@ -43,6 +43,8 @@ export class ConnectionManager {
       sendText: (value) => manager.activeClient.sendText(value),
       movePointer: (dx, dy) => manager.activeClient.movePointer(dx, dy),
       click: (button) => manager.activeClient.click(button),
+      startVoice: async () => manager.activeClient.startVoice(),
+      stopVoice: async () => manager.activeClient.stopVoice(),
     };
   }
 
