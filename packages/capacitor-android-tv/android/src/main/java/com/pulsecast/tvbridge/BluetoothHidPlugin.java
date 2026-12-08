@@ -19,9 +19,6 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.concurrent.Executor;
 
 @CapacitorPlugin(
@@ -269,6 +266,7 @@ public class BluetoothHidPlugin extends Plugin {
 
     @PluginMethod
     public void sendAction(PluginCall call) {
+        if (connectedDevice == null || hid == null) { call.reject("Connect to a TV over Bluetooth first.", "HID_NOT_CONNECTED"); return; }
         String action = call.getString("action");
         if (connectedDevice == null || hid == null) {
             call.reject("Connect to a TV over Bluetooth first.", "HID_NOT_CONNECTED");
@@ -291,12 +289,14 @@ public class BluetoothHidPlugin extends Plugin {
 
     @PluginMethod
     public void sendKey(PluginCall call) {
+        if (connectedDevice == null || hid == null) { call.reject("Connect to a TV over Bluetooth first.", "HID_NOT_CONNECTED"); return; }
         String key = call.getString("key");
         if (key == null || key.isEmpty()) {
             call.reject("A key is required.", "INVALID_KEY");
             return;
         }
-        int usage = characterUsage(key);
+        int usage = specialKeyboardUsage(key);
+        if (usage == 0) usage = characterUsage(key);
         if (usage == 0) {
             call.reject("This character is not supported by the current Bluetooth keyboard layout.", "HID_KEY_UNSUPPORTED");
             return;
@@ -367,6 +367,22 @@ public class BluetoothHidPlugin extends Plugin {
             case "input": return 0x46;
             case "channel_up": return 0x4B;
             case "channel_down": return 0x4E;
+            default: return 0;
+        }
+    }
+
+    private int specialKeyboardUsage(String key) {
+        if (key == null) return 0;
+        switch (key) {
+            case "Backspace": return 0x2A;
+            case "Enter": return 0x28;
+            case "Space": return 0x2C;
+            case "Tab": return 0x2B;
+            case "Escape": return 0x29;
+            case "ArrowUp": return 0x52;
+            case "ArrowDown": return 0x51;
+            case "ArrowLeft": return 0x50;
+            case "ArrowRight": return 0x4F;
             default: return 0;
         }
     }
