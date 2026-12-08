@@ -99,7 +99,7 @@ export function RemoteProvider({ client, children }: { client?: RemoteClient; ch
           {children}
           {unsupportedDialog && (
             <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 px-6" role="presentation" onClick={() => setUnsupportedDialog(null)}>
-              <section role="alertdialog" aria-modal="true" aria-labelledby="unsupported-title" aria-describedby="unsupported-message" className="w-full max-w-sm rounded-2xl border border-light-outline-variant bg-light-surface p-5 shadow-2xl dark:border-dark-outline-variant dark:bg-dark-surface-container">
+              <section onClick={(event) => event.stopPropagation()} role="alertdialog" aria-modal="true" aria-labelledby="unsupported-title" aria-describedby="unsupported-message" className="w-full max-w-sm rounded-2xl border border-light-outline-variant bg-light-surface p-5 shadow-2xl dark:border-dark-outline-variant dark:bg-dark-surface-container">
                 <h2 id="unsupported-title" className="font-label text-title-lg text-light-on-surface dark:text-dark-on-surface">{unsupportedDialog.title}</h2>
                 <p id="unsupported-message" className="mt-2 font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{unsupportedDialog.message}</p>
                 <button type="button" autoFocus onClick={() => setUnsupportedDialog(null)} className="mt-5 min-h-11 w-full rounded-xl bg-light-primary px-4 font-label text-label-lg text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary">Got it</button>
