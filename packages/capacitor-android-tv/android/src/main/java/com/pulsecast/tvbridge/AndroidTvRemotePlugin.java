@@ -83,7 +83,7 @@ public class AndroidTvRemotePlugin extends Plugin {
         }
     }
 
-    private AndroidTvIdentity identity() {
+    private synchronized AndroidTvIdentity identity() {
         if (identity == null) identity = new AndroidTvIdentity(getContext());
         return identity;
     }
