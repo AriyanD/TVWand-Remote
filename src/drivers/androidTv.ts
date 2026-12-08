@@ -1,7 +1,11 @@
 import { Capacitor } from '@capacitor/core';
+import type { PluginListenerHandle } from '@capacitor/core';
 import { AndroidTvDiscovery } from '@pulsecast/capacitor-android-tv';
 import type { TvDevice, TvDriver } from './types';
 import type { RemoteClient } from '../lib/remote';
+import { connectionManager } from '../lib/ConnectionManager';
+
+let connectionLostListener: PluginListenerHandle | null = null;
 
 function requireHost(device: TvDevice): string {
   if (!device.host) throw new Error('Android TV device is missing its network address.');
@@ -45,7 +49,22 @@ export const androidTvDriver: TvDriver = {
     await AndroidTvDiscovery.cancelPairing({ sessionId });
   },
   async connect(device: TvDevice): Promise<RemoteClient> {
-    const capabilities = await AndroidTvDiscovery.connect({ host: requireHost(device) });
+    await connectionLostListener?.remove();
+    connectionLostListener = await AndroidTvDiscovery.addListener('connectionLost', (event) => {
+      const reason = typeof event?.reason === 'string' ? event.reason : undefined;
+      const listener = connectionLostListener;
+      connectionLostListener = null;
+      void listener?.remove();
+      connectionManager.handleConnectionLost(reason);
+    });
+    let capabilities;
+    try {
+      capabilities = await AndroidTvDiscovery.connect({ host: requireHost(device) });
+    } catch (error) {
+      await connectionLostListener?.remove();
+      connectionLostListener = null;
+      throw error;
+    }
     return {
       capabilities,
       sendAction: (action) => { void AndroidTvDiscovery.sendAction({ action }).catch(reportSendFailure); },
@@ -57,6 +76,8 @@ export const androidTvDriver: TvDriver = {
     };
   },
   async disconnect(): Promise<void> {
+    await connectionLostListener?.remove();
+    connectionLostListener = null;
     await AndroidTvDiscovery.disconnect();
   },
 };
