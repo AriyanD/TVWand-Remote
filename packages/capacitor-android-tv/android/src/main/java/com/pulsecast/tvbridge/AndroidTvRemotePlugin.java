@@ -286,6 +286,20 @@ public class AndroidTvRemotePlugin extends Plugin {
     }
 
     @PluginMethod
+    public void cancelPairing(PluginCall call) {
+        String sessionId = call.getString("sessionId");
+        PairingState state = sessionId == null ? null : pairing.remove(sessionId);
+        if (state != null) {
+            io.execute(() -> {
+                try { state.socket.close(); } catch (Exception ignored) { }
+                call.resolve();
+            });
+        } else {
+            call.resolve();
+        }
+    }
+
+    @PluginMethod
     public void connect(PluginCall call) {
         String host = call.getString("host");
         if (host == null || host.trim().isEmpty()) {
