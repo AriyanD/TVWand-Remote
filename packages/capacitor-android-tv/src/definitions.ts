@@ -23,6 +23,7 @@ export interface AndroidTvDiscoveryPlugin {
   isPaired(options: { host: string }): Promise<{ paired: boolean }>;
   beginPairing(options: { host: string }): Promise<{ sessionId: string; host: string; codeLength: number }>;
   completePairing(options: { sessionId: string; code: string }): Promise<{ paired: boolean; host: string }>;
+  cancelPairing(options: { sessionId: string }): Promise<void>;
   connect(options: { host: string }): Promise<AndroidTvCapabilities>;
   disconnect(): Promise<void>;
   sendAction(options: { action: string }): Promise<void>;
