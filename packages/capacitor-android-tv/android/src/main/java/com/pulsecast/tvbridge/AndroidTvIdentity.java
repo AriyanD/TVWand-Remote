@@ -118,7 +118,7 @@ final class AndroidTvIdentity {
     }
 
     /** Builds a minimal self-signed X.509 v3 certificate using the platform JCA APIs. */
-    private X509Certificate createCertificate(KeyPair pair) throws Exception {
+    static X509Certificate createCertificate(KeyPair pair) throws Exception {
         long now = System.currentTimeMillis();
         X500Principal subject = new X500Principal("CN=PulseCast Remote");
         BigInteger serial = new BigInteger(96, new SecureRandom()).abs().add(BigInteger.ONE);
@@ -146,21 +146,21 @@ final class AndroidTvIdentity {
             .generateCertificate(new ByteArrayInputStream(certificateDer));
     }
 
-    private byte[] derInteger(BigInteger value) {
+    private static byte[] derInteger(BigInteger value) {
         return derValue(0x02, value.toByteArray());
     }
 
-    private byte[] derUtcTime(Date value) {
+    private static byte[] derUtcTime(Date value) {
         SimpleDateFormat format = new SimpleDateFormat("yyMMddHHmmss'Z'", Locale.US);
         format.setTimeZone(TimeZone.getTimeZone("UTC"));
         return derValue(0x17, format.format(value).getBytes(StandardCharsets.US_ASCII));
     }
 
-    private byte[] derSequence(byte[]... values) {
+    private static byte[] derSequence(byte[]... values) {
         return derValue(0x30, concat(values));
     }
 
-    private byte[] derValue(int tag, byte[] value) {
+    private static byte[] derValue(int tag, byte[] value) {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         output.write(tag);
         int length = value.length;
@@ -177,7 +177,7 @@ final class AndroidTvIdentity {
         return output.toByteArray();
     }
 
-    private byte[] concat(byte[]... values) {
+    private static byte[] concat(byte[]... values) {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         for (byte[] value : values) output.write(value, 0, value.length);
         return output.toByteArray();
