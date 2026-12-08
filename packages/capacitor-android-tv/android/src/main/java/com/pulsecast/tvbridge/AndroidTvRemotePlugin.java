@@ -247,6 +247,49 @@ public class AndroidTvRemotePlugin extends Plugin {
         return null;
     }
 
+
+    @PluginMethod
+    public void rokuDeviceInfo(PluginCall call) {
+        String host = call.getString("host");
+        if (host == null || host.trim().isEmpty()) {
+            call.reject("Roku host is required.", "INVALID_ROKU_HOST");
+            return;
+        }
+        final String target = host.trim();
+        ioExecutor.execute(() -> {
+            try (Socket socket = new Socket()) {
+                socket.connect(new InetSocketAddress(target, 8060), 4000);
+                socket.setSoTimeout(4000);
+                OutputStream output = socket.getOutputStream();
+                String request = "GET /query/device-info HTTP/1.1\r\n"
+                    + "Host: " + target + ":8060\r\n"
+                    + "Connection: close\r\n\r\n";
+                output.write(request.getBytes(StandardCharsets.US_ASCII));
+                output.flush();
+                BufferedReader reader = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
+                String line = reader.readLine();
+                if (line == null || !line.contains(" 200 ")) {
+                    throw new IllegalStateException(line == null ? "Roku did not return device information." : "Roku rejected the device-info request: " + line);
+                }
+                boolean body = false;
+                StringBuilder xml = new StringBuilder();
+                while ((line = reader.readLine()) != null) {
+                    if (!body) {
+                        if (line.isEmpty()) body = true;
+                    } else {
+                        xml.append(line).append('\n');
+                    }
+                }
+                if (xml.length() == 0) throw new IllegalStateException("Roku returned an empty device-info response.");
+                JSObject result = new JSObject();
+                result.put("xml", xml.toString());
+                call.resolve(result);
+            } catch (Exception exception) {
+                call.reject("Could not read Roku device capabilities: " + safeMessage(exception), "ROKU_DEVICE_INFO_FAILED", exception);
+            }
+        });
+    }
+
     @PluginMethod
     public void rokuCommand(PluginCall call) {
         String host = call.getString("host");
