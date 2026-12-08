@@ -304,10 +304,6 @@ public class BluetoothHidPlugin extends Plugin {
     public void sendAction(PluginCall call) {
         if (connectedDevice == null || hid == null) { call.reject("Connect to a TV over Bluetooth first.", "HID_NOT_CONNECTED"); return; }
         String action = call.getString("action");
-        if (connectedDevice == null || hid == null) {
-            call.reject("Connect to a TV over Bluetooth first.", "HID_NOT_CONNECTED");
-            return;
-        }
         try {
             int consumer = consumerUsage(action);
             if (consumer != 0) {
