@@ -327,14 +327,15 @@ public class AndroidTvRemotePlugin extends Plugin {
                 while (!ready && System.currentTimeMillis() < deadline) {
                     byte[] message = ProtoWire.readDelimited(input);
                     if (message == null) throw new IllegalStateException("TV closed the Remote v2 control channel.");
+                    checkStatus(message);
                     for (ProtoWire.Field field : ProtoWire.fields(message)) {
                         if (field.number == 1 && field.wireType == 2) {
                             int supported = (int) ProtoWire.firstVarint(field.bytes, 1, 0);
                             negotiated = supported & REQUESTED_FEATURES;
                             if ((negotiated & 2) == 0) throw new IllegalStateException("This TV did not advertise key-control support.");
                             byte[] deviceInfo = ProtoWire.concat(
-                                ProtoWire.stringField(1, "Android"),
-                                ProtoWire.stringField(2, "PulseCast Remote"),
+                                ProtoWire.stringField(1, "PulseCast Remote"),
+                                ProtoWire.stringField(2, "PulseCast"),
                                 ProtoWire.varintField(3, 1),
                                 ProtoWire.stringField(4, "1"),
                                 ProtoWire.stringField(5, "com.pulsecast.remote"),
@@ -351,7 +352,8 @@ public class AndroidTvRemotePlugin extends Plugin {
                             long ping = ProtoWire.firstVarint(field.bytes, 1, 1);
                             ProtoWire.writeDelimited(output, ProtoWire.outer(9, ProtoWire.varintField(1, ping)));
                         } else if (field.number == 40 && field.wireType == 2) {
-                            ready = true;
+                            ready = ProtoWire.firstVarint(field.bytes, 1, 0) != 0;
+                            if (!ready) throw new IllegalStateException("TV did not activate the Remote v2 session.");
                         }
                     }
                 }
@@ -464,6 +466,7 @@ public class AndroidTvRemotePlugin extends Plugin {
                 while (remoteRunning.get() && !socket.isClosed()) {
                     byte[] message = ProtoWire.readDelimited(input);
                     if (message == null) break;
+                    checkStatus(message);
                     handleRemoteMessage(message);
                 }
             } catch (Exception ignored) {
@@ -705,7 +708,7 @@ public class AndroidTvRemotePlugin extends Plugin {
             case '$': return new KeyStroke(10, true);
             case '%': return new KeyStroke(11, true);
             case '^': return new KeyStroke(12, true);
-            case '&': return new KeyStroke(13, true);
+            case '&': return new KeyStroke(14, true);
             case '*': return new KeyStroke(15, true);
             case '(': return new KeyStroke(16, true);
             case ')': return new KeyStroke(7, true);
