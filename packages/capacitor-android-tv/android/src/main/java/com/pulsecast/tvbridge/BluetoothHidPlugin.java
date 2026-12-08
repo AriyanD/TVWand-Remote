@@ -308,19 +308,23 @@ public class BluetoothHidPlugin extends Plugin {
             call.reject("Connect to a TV over Bluetooth first.", "HID_NOT_CONNECTED");
             return;
         }
-        int consumer = consumerUsage(action);
-        if (consumer != 0) {
-            sendConsumer(consumer);
+        try {
+            int consumer = consumerUsage(action);
+            if (consumer != 0) {
+                sendConsumer(consumer);
+                call.resolve();
+                return;
+            }
+            int key = keyboardUsage(action);
+            if (key == 0) {
+                call.reject("This command is not available through Bluetooth keyboard HID.", "HID_ACTION_UNSUPPORTED");
+                return;
+            }
+            sendKeyboard(key, 0);
             call.resolve();
-            return;
+        } catch (Exception exception) {
+            call.reject("Could not send the Bluetooth remote command: " + exception.getMessage(), "HID_SEND_FAILED", exception);
         }
-        int key = keyboardUsage(action);
-        if (key == 0) {
-            call.reject("This command is not available through Bluetooth keyboard HID.", "HID_ACTION_UNSUPPORTED");
-            return;
-        }
-        sendKeyboard(key, 0);
-        call.resolve();
     }
 
     @PluginMethod
@@ -344,8 +348,12 @@ public class BluetoothHidPlugin extends Plugin {
             if (modifiers.optBoolean("alt", false)) modifier |= 0x04;
             if (modifiers.optBoolean("shift", false)) modifier |= 0x02;
         }
-        sendKeyboard(usage, modifier);
-        call.resolve();
+        try {
+            sendKeyboard(usage, modifier);
+            call.resolve();
+        } catch (Exception exception) {
+            call.reject("Could not send the Bluetooth keyboard key: " + exception.getMessage(), "HID_SEND_FAILED", exception);
+        }
     }
 
     @PluginMethod
@@ -371,15 +379,15 @@ public class BluetoothHidPlugin extends Plugin {
     private void sendKeyboard(int usage, int modifier) {
         if (hid == null || connectedDevice == null) throw new IllegalStateException("Bluetooth TV is not connected.");
         byte[] report = new byte[] {(byte)modifier, 0, (byte)usage, 0, 0, 0, 0, 0};
-        hid.sendReport(connectedDevice, 1, report);
-        hid.sendReport(connectedDevice, 1, new byte[8]);
+        if (!hid.sendReport(connectedDevice, 1, report)) throw new IllegalStateException("The TV rejected the keyboard report.");
+        if (!hid.sendReport(connectedDevice, 1, new byte[8])) throw new IllegalStateException("The TV did not acknowledge the keyboard key release.");
     }
 
     private void sendConsumer(int usage) {
         if (hid == null || connectedDevice == null) throw new IllegalStateException("Bluetooth TV is not connected.");
         byte[] report = new byte[] {(byte)usage, (byte)(usage >> 8)};
-        hid.sendReport(connectedDevice, 2, report);
-        hid.sendReport(connectedDevice, 2, new byte[2]);
+        if (!hid.sendReport(connectedDevice, 2, report)) throw new IllegalStateException("The TV rejected the media-control report.");
+        if (!hid.sendReport(connectedDevice, 2, new byte[2])) throw new IllegalStateException("The TV did not acknowledge the media-control release.");
     }
 
     private int consumerUsage(String action) {
