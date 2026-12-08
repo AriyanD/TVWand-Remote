@@ -29,15 +29,22 @@ interface KeyProps {
   repeat?: boolean;
   disabled?: boolean;
   children?: ReactNode;
+  requiresText?: boolean;
 }
 
-function Key({ label, onPress, variant = 'key', grow = 1, repeat = false, disabled = false, children }: KeyProps) {
+function Key({ label, onPress, variant = 'key', grow = 1, repeat = false, disabled = false, children, requiresText = false }: KeyProps) {
+  const remote = useRemote();
+  const unavailable = requiresText && !remote.capabilities.text;
   const [pressed, setPressed] = useState(false);
   const pressedTimer = useRef<number>();
   const trigger = () => {
     setPressed(true);
     window.clearTimeout(pressedTimer.current);
     pressedTimer.current = window.setTimeout(() => setPressed(false), 180);
+    if (unavailable) {
+      remote.unsupported('Keyboard input unavailable', 'This TV connection does not accept text from the app keyboard. Use the TV on-screen keyboard or pair a keyboard directly with the TV.');
+      return;
+    }
     onPress();
   };
   const handlers = useHoldRepeat(trigger, repeat);
@@ -54,7 +61,7 @@ function Key({ label, onPress, variant = 'key', grow = 1, repeat = false, disabl
         KEY_BASE,
         KEY_VARIANTS[variant],
         pressed && 'scale-[0.97] ring-2 ring-accent/70 brightness-110',
-        disabled && 'opacity-40',
+        (disabled || unavailable) && 'opacity-40 grayscale cursor-not-allowed',
       )}
       {...handlers}
     >
@@ -85,7 +92,7 @@ export function Keyboard() {
 
   const renderChar = (ch: string) => {
     const shown = useCase ? (shift ? ch.toUpperCase() : ch.toLowerCase()) : ch;
-    return <Key key={ch} label={shown} onPress={() => send(shown)} />;
+    return <Key key={ch} label={shown} requiresText onPress={() => send(shown)} />;
   };
 
   const cycleLayout = () => {
@@ -113,7 +120,7 @@ export function Keyboard() {
           <Icon name="shift" size={18} />
         </Key>
         {rows[2].map(renderChar)}
-        <Key label="Backspace" variant="modifier" grow={1.4} repeat onPress={() => send('Backspace', 'Backspace')}>
+        <Key label="Backspace" requiresText variant="modifier" grow={1.4} repeat onPress={() => send('Backspace', 'Backspace')}>
           <Icon name="backspace" size={18} />
         </Key>
       </Row>
@@ -127,12 +134,12 @@ export function Keyboard() {
         <Key label={`Switch language (${layoutId.toUpperCase()})`} variant="modifier" grow={1.1} onPress={cycleLayout}>
           <Icon name="language" size={18} />
         </Key>
-        <Key label="Space" grow={3} onPress={() => send(' ', 'Space')}>
+        <Key label="Space" requiresText grow={3} onPress={() => send(' ', 'Space')}>
           <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">SPACE</span>
         </Key>
-        <Key label="," onPress={() => send(',')} />
-        <Key label="." onPress={() => send('.')} />
-        <Key label="Enter" variant="primary" grow={1.5} onPress={() => send('Enter', 'Enter')}>
+        <Key label="," requiresText onPress={() => send(',')} />
+        <Key label="." requiresText onPress={() => send('.')} />
+        <Key label="Enter" requiresText variant="primary" grow={1.5} onPress={() => send('Enter', 'Enter')}>
           <Icon name="keyboard_return" size={20} />
         </Key>
       </Row>
