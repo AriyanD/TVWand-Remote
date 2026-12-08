@@ -95,7 +95,7 @@ export const rokuDriver: TvDriver = {
     // Read model-specific capabilities instead of assuming every Roku is a Roku TV.
     const { xml } = await AndroidTvDiscovery.rokuDeviceInfo({ host });
     const modelName = xmlValue(xml, 'model-name');
-    const isTv = /\\btv\\b/i.test(modelName);
+    const isTv = /\btv\b/i.test(modelName);
     const capabilities: RemoteCapabilities = {
       ...ROKU_BASE_CAPABILITIES,
       volume: xmlFlag(xml, 'supports-audio-volume-control') || isTv,
