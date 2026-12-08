@@ -3,7 +3,7 @@ import { cx } from '../lib/cx';
 import type { RemoteAction } from '../lib/remote';
 import { IconButton } from './IconButton';
 
-const VOICE_FALLBACK = 'Voice search is not available through Android TV Remote v2. Use the microphone button on your physical TV remote to start voice search.';
+const VOICE_FALLBACK = 'Voice search is not available through the current TV connection. Use the microphone button on your physical TV remote to start voice search.';
 
 const ARROW_CELL =
   'flex items-center justify-center rounded-full text-light-on-surface transition-transform duration-key-press ease-key-press active:scale-90 active:bg-light-surface-container-highest focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent dark:text-dark-on-surface dark:active:bg-dark-surface-container-highest';
