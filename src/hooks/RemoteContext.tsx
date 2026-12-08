@@ -1,9 +1,11 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { tap } from '../lib/haptics';
-import { ACTION_LABELS, mockRemoteClient } from '../lib/remote';
-import type { KeyModifiers, RemoteAction, RemoteClient } from '../lib/remote';
+import { ACTION_LABELS } from '../lib/remote';
+import type { KeyModifiers, RemoteAction, RemoteClient, RemoteCapabilities } from '../lib/remote';
+import { connectionManager } from '../lib/ConnectionManager';
+import type { ConnectionSnapshot } from '../lib/ConnectionManager';
 
 interface Actions {
   action: (action: RemoteAction) => void;
@@ -13,77 +15,95 @@ interface Actions {
   pasteClipboard: () => Promise<void>;
 }
 
-interface FeedbackState {
-  text: string;
-  visible: boolean;
-}
+interface FeedbackState { text: string; visible: boolean }
 
 const ActionsContext = createContext<Actions | null>(null);
 const FeedbackContext = createContext<FeedbackState>({ text: 'Ready', visible: false });
+const ConnectionContext = createContext<ConnectionSnapshot>(connectionManager.getSnapshot());
+const FEEDBACK_MS = 1400;
 
-const FEEDBACK_MS = 1100;
+const ACTION_CAPABILITY: Record<RemoteAction, keyof RemoteCapabilities> = {
+  power: 'power', back: 'dpad', forward: 'dpad', home: 'dpad', menu: 'dpad',
+  input: 'input', voice: 'voice', up: 'dpad', down: 'dpad', left: 'dpad',
+  right: 'dpad', ok: 'dpad', volume_up: 'volume', volume_down: 'volume',
+  mute: 'volume', play_pause: 'media', rewind: 'media', fast_forward: 'media',
+  channel_up: 'channel', channel_down: 'channel',
+};
 
-export function RemoteProvider({
-  client = mockRemoteClient,
-  children,
-}: {
-  client?: RemoteClient;
-  children: ReactNode;
-}) {
+export function RemoteProvider({ client, children }: { client?: RemoteClient; children: ReactNode }) {
   const [feedback, setFeedback] = useState<FeedbackState>({ text: 'Ready', visible: false });
+  const [connection, setConnection] = useState(connectionManager.getSnapshot());
   const timer = useRef<number>();
+
+  useEffect(() => connectionManager.subscribe(() => setConnection(connectionManager.getSnapshot())), []);
 
   const show = useCallback((text: string) => {
     setFeedback({ text, visible: true });
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setFeedback((s) => ({ ...s, visible: false })), FEEDBACK_MS);
+    timer.current = window.setTimeout(() => setFeedback((state) => ({ ...state, visible: false })), FEEDBACK_MS);
   }, []);
 
-  const actions = useMemo<Actions>(
-    () => ({
-      action: (a) => {
-        client.sendAction(a);
-        tap();
-        show(ACTION_LABELS[a]);
-      },
-      key: (k, label, modifiers) => {
-        client.sendKey(k, modifiers);
-        tap();
-        show(`Key: ${modifiers?.ctrl ? 'Ctrl+' : ''}${label ?? k}`);
-      },
-      click: (button) => {
-        client.click(button);
-        tap();
-        show(button === 'left' ? 'Left Click' : 'Right Click');
-      },
-      move: (dx, dy) => client.movePointer(dx, dy),
-      pasteClipboard: async () => {
-        try {
-          const text = await navigator.clipboard.readText();
-          if (text) client.sendText(text);
-          show(text ? 'Pasted to TV' : 'Clipboard is empty');
-        } catch {
-          show('Clipboard unavailable');
-        }
-        tap();
-      },
-    }),
-    [client, show],
-  );
+  const activeClient = client ?? connectionManager.remoteClient;
+  const supports = (capability: keyof RemoteCapabilities): boolean => activeClient.capabilities[capability];
+
+  const actions = useMemo<Actions>(() => ({
+    action: (action) => {
+      const capability = ACTION_CAPABILITY[action];
+      if (!supports(capability)) {
+        show(`${ACTION_LABELS[action]} is not supported by this TV`);
+        return;
+      }
+      activeClient.sendAction(action);
+      tap();
+      show(connection.status === 'demo' ? `Demo • ${ACTION_LABELS[action]}` : ACTION_LABELS[action]);
+    },
+    key: (key, label, modifiers) => {
+      if (!supports('text')) { show('Text input is not supported by this TV'); return; }
+      activeClient.sendKey(key, modifiers);
+      tap();
+      show(`Key: ${modifiers?.ctrl ? 'Ctrl+' : ''}${label ?? key}`);
+    },
+    click: (button) => {
+      if (!supports('pointer')) { show('Pointer control is not supported by this TV'); return; }
+      activeClient.click(button);
+      tap();
+      show(button === 'left' ? 'Left Click' : 'Right Click');
+    },
+    move: (dx, dy) => {
+      if (supports('pointer')) activeClient.movePointer(dx, dy);
+    },
+    pasteClipboard: async () => {
+      if (!supports('paste') || !supports('text')) { show('Text paste is not supported by this TV'); return; }
+      try {
+        const value = await navigator.clipboard.readText();
+        if (value) activeClient.sendText(value);
+        show(value ? 'Sent text to TV' : 'Clipboard is empty');
+      } catch {
+        show('Clipboard unavailable');
+      }
+      tap();
+    },
+  }), [activeClient, connection.status, show]);
 
   return (
     <ActionsContext.Provider value={actions}>
-      <FeedbackContext.Provider value={feedback}>{children}</FeedbackContext.Provider>
+      <ConnectionContext.Provider value={connection}>
+        <FeedbackContext.Provider value={feedback}>{children}</FeedbackContext.Provider>
+      </ConnectionContext.Provider>
     </ActionsContext.Provider>
   );
 }
 
 export function useRemote(): Actions {
-  const ctx = useContext(ActionsContext);
-  if (!ctx) throw new Error('useRemote must be used inside <RemoteProvider>');
-  return ctx;
+  const context = useContext(ActionsContext);
+  if (!context) throw new Error('useRemote must be used inside <RemoteProvider>');
+  return context;
 }
 
 export function useFeedback(): FeedbackState {
   return useContext(FeedbackContext);
+}
+
+export function useConnection(): ConnectionSnapshot {
+  return useContext(ConnectionContext);
 }
