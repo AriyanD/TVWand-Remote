@@ -252,7 +252,7 @@ public class AndroidTvRemotePlugin extends Plugin {
         String host = call.getString("host");
         String path = call.getString("path");
         if (host == null || host.trim().isEmpty() || path == null
-            || !path.matches("/keypress/[A-Za-z0-9_%.-]{1,120}")) {
+            || !(path.matches("/keypress/[A-Za-z0-9_%.-]{1,120}") || path.equals("/query/device-info"))) {
             call.reject("A valid Roku host and ECP keypress path are required.", "INVALID_ROKU_COMMAND");
             return;
         }
@@ -262,9 +262,10 @@ public class AndroidTvRemotePlugin extends Plugin {
                 socket.connect(new InetSocketAddress(target, 8060), 4000);
                 socket.setSoTimeout(4000);
                 OutputStream output = socket.getOutputStream();
-                String request = "POST " + path + " HTTP/1.1\r\n"
+                String method = path.equals("/query/device-info") ? "GET" : "POST";
+                String request = method + " " + path + " HTTP/1.1\r\n"
                     + "Host: " + target + ":8060\r\n"
-                    + "Content-Length: 0\r\n"
+                    + (method.equals("POST") ? "Content-Length: 0\r\n" : "")
                     + "Connection: close\r\n\r\n";
                 output.write(request.getBytes(StandardCharsets.US_ASCII));
                 output.flush();
