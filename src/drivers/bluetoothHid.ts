@@ -65,7 +65,7 @@ export const bluetoothHidDriver: TvDriver = {
     return {
       capabilities,
       sendAction: (action: RemoteAction) => { void BluetoothHidRemote.sendAction({ action }).catch((error) => console.warn('[PulseCast] Bluetooth HID action failed.', error)); },
-      sendKey: (key: string) => { void BluetoothHidRemote.sendKey({ key }).catch((error) => console.warn('[PulseCast] Bluetooth HID key failed.', error)); },
+      sendKey: (key: string, modifiers) => { void BluetoothHidRemote.sendKey({ key, modifiers }).catch((error) => console.warn('[PulseCast] Bluetooth HID key failed.', error)); },
       sendText: (text: string) => { void BluetoothHidRemote.sendText({ text }).catch((error) => console.warn('[PulseCast] Bluetooth HID text failed.', error)); },
       movePointer: () => undefined,
       click: () => undefined,
