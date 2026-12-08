@@ -46,6 +46,9 @@ jobs:
       - name: Sync Capacitor plugins
         run: npx cap sync android
 
+      - name: Run native protocol unit tests
+        run: cd android && ./gradlew --no-daemon :pulsecast-capacitor-android-tv:testDebugUnitTest
+
       - name: Assemble debug APK
         run: cd android && ./gradlew --no-daemon assembleDebug
 
