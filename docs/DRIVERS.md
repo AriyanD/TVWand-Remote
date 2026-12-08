@@ -11,7 +11,8 @@ PulseCast keeps UI controls transport-agnostic. Protocol-specific code lives in 
 - [x] Android TV Remote v2 pairing on TCP 6467, persistent client identity, pinned TV certificate and TLS control channel on TCP 6466
 - [x] Protobuf varint framing, D-pad/navigation, volume, channel, media key injection and IME text entry
 - [x] Android Bluetooth HID Device mode: phone advertises as a keyboard/remote, TV pairs from its Bluetooth settings, then the app connects to the bonded TV
-- [x] Bluetooth HID keyboard, navigation and consumer-control reports
+- [x] Bluetooth HID keyboard, navigation, consumer-control, relative mouse/pointer and system-power reports
+- [x] Bluetooth HID voice-assistant activation key (triggers the TV's own assistant; does not transmit microphone audio from the phone)
 - [ ] Physical Android TV / Google TV validation, including reconnect behaviour across TV models
 - [ ] Physical Bluetooth HID validation across phone chipsets and TV brands
 - [ ] Samsung Tizen WebSocket pairing and key/text input
@@ -20,7 +21,7 @@ PulseCast keeps UI controls transport-agnostic. Protocol-specific code lives in 
 - [ ] Roku physical-device validation and per-model capability verification
 - [ ] Fire TV ADB transport and iOS Wi-Fi drivers
 
-**Important:** Bluetooth HID requires Android 9+ and a phone whose Bluetooth stack exposes the HID Device profile. The phone must be made discoverable, and pairing is initiated from the TV's Bluetooth settings. Android 12+ also requires the Nearby Devices runtime permission. The app cannot silently pair with a TV or guarantee every TV accepts a generic HID keyboard. Bluetooth keyboard text entry currently uses a US keyboard layout; unsupported characters are rejected rather than silently corrupted. The current Bluetooth implementation has not yet been validated on physical hardware.
+**Important:** Bluetooth HID requires Android 9+ and a phone whose Bluetooth stack exposes the HID Device profile. The phone must be made discoverable, and pairing is initiated from the TV's Bluetooth settings. Android 12+ also requires the Nearby Devices runtime permission. The app cannot silently pair with a TV or guarantee every TV accepts a generic HID keyboard. Bluetooth keyboard text entry currently uses a US keyboard layout; unsupported characters are rejected rather than silently corrupted. Mouse movement uses relative HID reports and supports left/right clicks. Voice sends the standard Consumer Control Voice Command usage to request the TV's own voice-assistant UI; generic Bluetooth HID does not carry microphone audio from the phone. Channel, input, power and voice actions depend on the TV firmware recognizing their standard HID usages. The current Bluetooth implementation has not yet been validated on physical hardware.
 
 The Android TV Remote v2 code path compiles, but has not yet been verified against a physical TV. A successful CI build is not hardware validation. The Android TV Remote v2 driver reports pointer and voice capabilities as unavailable rather than simulating them. The current UI dims those controls and explains the supported alternative when tapped. Roku ECP discovery and basic key/text transport are implemented on Android, but still need physical-device validation; Roku pointer and voice capabilities are not advertised.
 
