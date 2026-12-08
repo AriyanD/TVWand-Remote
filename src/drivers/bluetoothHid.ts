@@ -4,8 +4,8 @@ import type { TvDevice, TvDriver } from './types';
 import type { RemoteAction, RemoteClient } from '../lib/remote';
 
 const capabilities = {
-  dpad: true, volume: true, channel: false, media: true, pointer: false,
-  text: true, power: false, voice: false, input: false, paste: false,
+  dpad: true, volume: true, channel: true, media: true, pointer: true,
+  text: true, power: true, voice: true, input: true, paste: false,
 };
 
 function requireAddress(device: TvDevice): string {
@@ -68,8 +68,8 @@ export const bluetoothHidDriver: TvDriver = {
       sendAction: (action: RemoteAction) => { void BluetoothHidRemote.sendAction({ action }).catch((error) => console.warn('[PulseCast] Bluetooth HID action failed.', error)); },
       sendKey: (key: string, modifiers) => { void BluetoothHidRemote.sendKey({ key, modifiers }).catch((error) => console.warn('[PulseCast] Bluetooth HID key failed.', error)); },
       sendText: (text: string) => { void BluetoothHidRemote.sendText({ text }).catch((error) => console.warn('[PulseCast] Bluetooth HID text failed.', error)); },
-      movePointer: () => undefined,
-      click: () => undefined,
+      movePointer: (dx: number, dy: number) => { void BluetoothHidRemote.movePointer({ dx: Math.round(dx), dy: Math.round(dy) }).catch((error) => console.warn('[PulseCast] Bluetooth HID pointer movement failed.', error)); },
+      click: (button: 'left' | 'right') => { void BluetoothHidRemote.clickPointer({ button }).catch((error) => console.warn('[PulseCast] Bluetooth HID pointer click failed.', error)); },
     };
   },
   async disconnect(): Promise<void> {
