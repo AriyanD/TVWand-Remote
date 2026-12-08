@@ -332,7 +332,14 @@ public class BluetoothHidPlugin extends Plugin {
             call.reject("This character is not supported by the current Bluetooth keyboard layout.", "HID_KEY_UNSUPPORTED");
             return;
         }
-        sendKeyboard(usage, requiresShift(key) ? 0x02 : 0);
+        com.getcapacitor.JSObject modifiers = call.getObject("modifiers");
+        int modifier = requiresShift(key) ? 0x02 : 0;
+        if (modifiers != null) {
+            if (modifiers.optBoolean("ctrl", false)) modifier |= 0x01;
+            if (modifiers.optBoolean("alt", false)) modifier |= 0x04;
+            if (modifiers.optBoolean("shift", false)) modifier |= 0x02;
+        }
+        sendKeyboard(usage, modifier);
         call.resolve();
     }
 
