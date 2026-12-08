@@ -18,6 +18,7 @@ export function DPad() {
       iconSize={22}
       label={label}
       repeat
+      capability="dpad"
       onPress={() => remote.action(action)}
       className={cx(
         ARROW_CELL,
@@ -33,8 +34,8 @@ export function DPad() {
       className="grid w-full grid-cols-[48px_minmax(112px,1.3fr)_minmax(96px,1.2fr)] items-center gap-1.5 rounded-lg border border-light-outline-variant bg-light-surface-container p-1.5 dark:border-dark-outline-variant dark:bg-dark-surface-container"
     >
       <div className="flex min-w-0 flex-col gap-1.5">
-        <IconButton icon="menu" iconSize={18} label="Menu" onPress={() => remote.action('menu')} className="h-8 w-full" />
-        <IconButton icon="input" iconSize={18} label="Input source" onPress={() => remote.action('input')} className="h-8 w-full" />
+        <IconButton icon="menu" iconSize={18} label="Menu" capability="dpad" onPress={() => remote.action('menu')} className="h-8 w-full" />
+        <IconButton icon="input" iconSize={18} label="Input source" capability="input" onPress={() => remote.action('input')} className="h-8 w-full" />
         <IconButton icon="mic" iconSize={18} label="Voice search" variant="accent" onPress={() => remote.capabilities.voice ? remote.action('voice') : remote.unsupported('Voice search unavailable', VOICE_FALLBACK)} className={cx("h-8 w-full", !remote.capabilities.voice && "cursor-not-allowed opacity-40 grayscale")} />
       </div>
 
@@ -43,6 +44,7 @@ export function DPad() {
         {arrow('left', 'keyboard_arrow_left', 'Left', 'col-start-1 row-start-2')}
         <IconButton
           label="OK"
+          capability="dpad"
           variant="filled"
           onPress={() => remote.action('ok')}
           className="col-start-2 row-start-2 !rounded-full"
@@ -55,14 +57,14 @@ export function DPad() {
 
       <div className="grid min-w-0 grid-cols-2 gap-1">
         <div className="flex min-w-0 flex-col gap-1">
-          <IconButton icon="volume_up" iconSize={18} label="Volume up" repeat onPress={() => remote.action('volume_up')} className="h-8 w-full" />
-          <IconButton icon="volume_off" iconSize={16} label="Mute" onPress={() => remote.action('mute')} className="h-8 w-full" />
-          <IconButton icon="volume_down" iconSize={18} label="Volume down" repeat onPress={() => remote.action('volume_down')} className="h-8 w-full" />
+          <IconButton icon="volume_up" iconSize={18} label="Volume up" capability="volume" repeat onPress={() => remote.action('volume_up')} className="h-8 w-full" />
+          <IconButton icon="volume_off" iconSize={16} label="Mute" capability="volume" onPress={() => remote.action('mute')} className="h-8 w-full" />
+          <IconButton icon="volume_down" iconSize={18} label="Volume down" capability="volume" repeat onPress={() => remote.action('volume_down')} className="h-8 w-full" />
         </div>
         <div className="flex min-w-0 flex-col gap-1">
-          <IconButton icon="keyboard_arrow_up" iconSize={20} label="Channel up" repeat onPress={() => remote.action('channel_up')} className="h-8 w-full" />
+          <IconButton icon="keyboard_arrow_up" iconSize={20} label="Channel up" capability="channel" repeat onPress={() => remote.action('channel_up')} className="h-8 w-full" />
           <div className="flex h-8 items-center justify-center font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">CH</div>
-          <IconButton icon="keyboard_arrow_down" iconSize={20} label="Channel down" repeat onPress={() => remote.action('channel_down')} className="h-8 w-full" />
+          <IconButton icon="keyboard_arrow_down" iconSize={20} label="Channel down" capability="channel" repeat onPress={() => remote.action('channel_down')} className="h-8 w-full" />
         </div>
       </div>
     </section>
