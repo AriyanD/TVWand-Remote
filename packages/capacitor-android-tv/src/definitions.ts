@@ -1,5 +1,3 @@
-import type { Plugin } from '@capacitor/core';
-
 export interface AndroidTvDevice {
   name: string;
   host: string;
@@ -20,7 +18,7 @@ export interface AndroidTvCapabilities {
   paste: boolean;
 }
 
-export interface AndroidTvDiscoveryPlugin extends Plugin {
+export interface AndroidTvDiscoveryPlugin {
   discover(options?: { timeoutMs?: number }): Promise<{ devices: AndroidTvDevice[] }>;
   isPaired(options: { host: string }): Promise<{ paired: boolean }>;
   beginPairing(options: { host: string }): Promise<{ sessionId: string; host: string; codeLength: number }>;
@@ -31,4 +29,5 @@ export interface AndroidTvDiscoveryPlugin extends Plugin {
   sendAction(options: { action: string }): Promise<void>;
   sendKey(options: { key: string; modifiers?: { ctrl?: boolean; shift?: boolean; alt?: boolean } }): Promise<void>;
   sendText(options: { text: string }): Promise<void>;
+  addListener(eventName: 'connectionLost', listenerFunc: (event: { reason?: string }) => void): Promise<{ remove(): Promise<void> }>;
 }
