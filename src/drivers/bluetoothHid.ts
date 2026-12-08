@@ -5,7 +5,7 @@ import type { RemoteAction, RemoteClient } from '../lib/remote';
 
 const capabilities = {
   dpad: true, volume: true, channel: true, media: true, pointer: true,
-  text: true, power: true, voice: true, input: true, paste: false,
+  text: true, power: true, voice: false, input: true, paste: false,
 };
 
 function requireAddress(device: TvDevice): string {
@@ -70,6 +70,8 @@ export const bluetoothHidDriver: TvDriver = {
       sendText: (text: string) => { void BluetoothHidRemote.sendText({ text }).catch((error) => console.warn('[PulseCast] Bluetooth HID text failed.', error)); },
       movePointer: (dx: number, dy: number) => { void BluetoothHidRemote.movePointer({ dx: Math.round(dx), dy: Math.round(dy) }).catch((error) => console.warn('[PulseCast] Bluetooth HID pointer movement failed.', error)); },
       click: (button: 'left' | 'right') => { void BluetoothHidRemote.clickPointer({ button }).catch((error) => console.warn('[PulseCast] Bluetooth HID pointer click failed.', error)); },
+      startVoice: () => { throw new Error('Bluetooth HID does not transmit microphone audio.'); },
+      stopVoice: () => undefined,
     };
   },
   async disconnect(): Promise<void> {
