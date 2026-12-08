@@ -41,6 +41,9 @@ export const androidTvDriver: TvDriver = {
   async completePairing(_device: TvDevice, sessionId: string, code: string): Promise<void> {
     await AndroidTvDiscovery.completePairing({ sessionId, code });
   },
+  async cancelPairing(_device: TvDevice, sessionId: string): Promise<void> {
+    await AndroidTvDiscovery.cancelPairing({ sessionId });
+  },
   async connect(device: TvDevice): Promise<RemoteClient> {
     const capabilities = await AndroidTvDiscovery.connect({ host: requireHost(device) });
     return {
