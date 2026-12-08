@@ -86,7 +86,10 @@ export function TvPicker({ open, snapshot, onClose, onDemo, onDisconnect }: TvPi
     setError('');
     try {
       await connectionManager.completePairing(pairing.device, pairing.sessionId, code);
-      await connectionManager.connect(pairing.device);
+      const pairedDevice = pairing.device;
+      setPairing(null);
+      setPin('');
+      await connectionManager.connect(pairedDevice);
       onClose();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Pairing or connection failed');
