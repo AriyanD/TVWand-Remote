@@ -15,7 +15,7 @@ const SENSITIVITY = 1.6;
 const TAP_MAX_MS = 220;
 const TAP_MAX_DISTANCE = 6;
 const POINTER_FADE_MS = 1100;
-const POINTER_FALLBACK = 'Android TV Remote v2 does not support mouse-pointer movement or trackpad clicks. Use the on-screen D-pad and OK button to navigate the TV instead.';
+const POINTER_FALLBACK = 'The current TV connection does not support mouse-pointer movement or trackpad clicks. Use the on-screen D-pad and OK button to navigate the TV instead.';
 
 interface Dot {
   x: number;
