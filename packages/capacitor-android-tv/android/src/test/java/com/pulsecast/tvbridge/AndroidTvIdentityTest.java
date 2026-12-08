@@ -5,7 +5,6 @@ import static org.junit.Assert.assertEquals;
 
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
-import java.security.Signature;
 import java.security.cert.X509Certificate;
 
 import org.junit.Test;
@@ -23,6 +22,6 @@ public class AndroidTvIdentityTest {
 
         assertEquals("CN=PulseCast Remote", certificate.getSubjectX500Principal().getName());
         assertArrayEquals(pair.getPublic().getEncoded(), certificate.getPublicKey().getEncoded());
-        assertEquals("SHA256withRSA", certificate.getSigAlgName());
+        assertEquals("1.2.840.113549.1.1.11", certificate.getSigAlgOID());
     }
 }
