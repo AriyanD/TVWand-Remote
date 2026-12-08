@@ -1,0 +1,149 @@
+import { useEffect, useState } from 'react';
+import { connectionManager } from '../lib/ConnectionManager';
+import type { ConnectionSnapshot } from '../lib/ConnectionManager';
+import type { TvDevice, TvProtocol } from '../drivers/types';
+
+interface TvPickerProps {
+  open: boolean;
+  snapshot: ConnectionSnapshot;
+  onClose: () => void;
+  onDemo: () => void;
+  onDisconnect: () => void;
+}
+
+const protocols: Array<{ id: TvProtocol; name: string }> = [
+  { id: 'android-tv', name: 'Android TV / Google TV' },
+  { id: 'samsung', name: 'Samsung Tizen' },
+  { id: 'lg-webos', name: 'LG webOS' },
+  { id: 'roku', name: 'Roku' },
+  { id: 'fire-tv', name: 'Amazon Fire TV' },
+];
+
+export function TvPicker({ open, snapshot, onClose, onDemo, onDisconnect }: TvPickerProps) {
+  const [devices, setDevices] = useState<TvDevice[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [host, setHost] = useState('');
+  const [protocol, setProtocol] = useState<TvProtocol>('android-tv');
+  const [error, setError] = useState('');
+
+  const refresh = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      setDevices(await connectionManager.discover());
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Discovery failed');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    if (open) void refresh();
+  }, [open]);
+
+  if (!open) return null;
+
+  const connect = async (device: TvDevice) => {
+    setBusy(true);
+    setError('');
+    try {
+      await connectionManager.connect(device);
+      onClose();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not connect to this TV');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const connectManual = async () => {
+    const address = host.trim();
+    if (!address) {
+      setError('Enter the TV IP address first.');
+      return;
+    }
+    await connect({
+      id: `${protocol}:${address}`,
+      name: `${protocols.find((item) => item.id === protocol)?.name ?? 'TV'} (${address})`,
+      protocol,
+      transport: 'wifi',
+      host: address,
+    });
+  };
+
+  const drivers = connectionManager.getAvailableDrivers();
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 sm:items-center" role="presentation" onMouseDown={(event) => {
+      if (event.target === event.currentTarget) onClose();
+    }}>
+      <section role="dialog" aria-modal="true" aria-labelledby="tv-picker-title" className="max-h-[88dvh] w-full max-w-[430px] overflow-y-auto rounded-2xl border border-light-outline-variant bg-light-surface dark:border-dark-outline-variant dark:bg-dark-surface">
+        <header className="sticky top-0 z-10 flex items-center justify-between border-b border-light-outline-variant bg-light-surface p-4 dark:border-dark-outline-variant dark:bg-dark-surface">
+          <div>
+            <h2 id="tv-picker-title" className="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface">Connect to a TV</h2>
+            <p className="mt-1 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Wi-Fi is preferred. Bluetooth availability depends on the TV and Android device.</p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Close" className="rounded-full px-3 py-2 text-light-on-surface-variant hover:bg-light-surface-container dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container">✕</button>
+        </header>
+
+        <div className="flex flex-col gap-4 p-4">
+          {snapshot.device && (
+            <div className="rounded-lg border border-light-outline-variant bg-light-surface-container p-3 dark:border-dark-outline-variant dark:bg-dark-surface-container">
+              <p className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Connected: {snapshot.device.name}</p>
+              <button type="button" onClick={onDisconnect} className="mt-2 text-label-sm text-light-error dark:text-dark-error">Disconnect</button>
+            </div>
+          )}
+
+          <div className="flex items-center justify-between">
+            <h3 className="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Nearby TVs</h3>
+            <button type="button" disabled={busy} onClick={() => void refresh()} className="rounded-md border border-light-outline-variant px-3 py-2 text-label-sm text-light-primary disabled:opacity-50 dark:border-dark-outline-variant dark:text-dark-primary">{busy ? 'Searching…' : 'Scan again'}</button>
+          </div>
+          {devices.length ? devices.map((device) => (
+            <button key={device.id} type="button" disabled={busy} onClick={() => void connect(device)} className="rounded-lg border border-light-outline-variant p-3 text-left hover:bg-light-surface-container dark:border-dark-outline-variant dark:hover:bg-dark-surface-container">
+              <span className="block font-label text-label-md text-light-on-surface dark:text-dark-on-surface">{device.name}</span>
+              <span className="block text-body-sm text-light-on-surface-variant">{device.protocol} · {device.transport}</span>
+            </button>
+          )) : (
+            <p className="rounded-lg bg-light-surface-container p-3 text-body-sm text-light-on-surface-variant dark:bg-dark-surface-container">
+              {busy ? 'Searching with installed TV drivers…' : drivers.length ? 'No compatible TV found on this network.' : 'Network discovery is not available in this build yet. The Android native discovery and TV protocol drivers are the next implementation stage.'}
+            </p>
+          )}
+
+          {snapshot.savedDevices.length > 0 && (
+            <>
+              <h3 className="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Saved TVs</h3>
+              {snapshot.savedDevices.map((device) => (
+                <div key={device.id} className="flex items-center gap-2 rounded-lg border border-light-outline-variant p-3 dark:border-dark-outline-variant">
+                  <button type="button" disabled={busy} onClick={() => void connectionManager.connectSaved(device.id).then(onClose).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : 'Connection failed'))} className="min-w-0 flex-1 text-left disabled:opacity-50">
+                    <span className="block truncate font-label text-label-md text-light-on-surface dark:text-dark-on-surface">{device.name}</span>
+                    <span className="block text-body-sm text-light-on-surface-variant">{device.host ?? device.protocol}</span>
+                  </button>
+                  <button type="button" onClick={() => connectionManager.forget(device.id)} className="text-label-sm text-light-error dark:text-dark-error">Forget</button>
+                </div>
+              ))}
+            </>
+          )}
+
+          <div className="flex flex-col gap-2 border-t border-light-outline-variant pt-4 dark:border-dark-outline-variant">
+            <h3 className="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Add TV manually</h3>
+            <label className="flex flex-col gap-1 text-label-sm text-light-on-surface-variant">
+              TV brand / protocol
+              <select value={protocol} onChange={(event) => setProtocol(event.target.value as TvProtocol)} className="rounded-md border border-light-outline-variant bg-light-surface-container p-3 text-light-on-surface dark:border-dark-outline-variant dark:bg-dark-surface-container dark:text-dark-on-surface">
+                {protocols.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-label-sm text-light-on-surface-variant">
+              TV IP address
+              <input value={host} onChange={(event) => setHost(event.target.value)} placeholder="192.168.1.100" inputMode="decimal" className="rounded-md border border-light-outline-variant bg-light-surface-container p-3 text-light-on-surface dark:border-dark-outline-variant dark:bg-dark-surface-container dark:text-dark-on-surface" />
+            </label>
+            <button type="button" disabled={busy || !host.trim()} onClick={() => void connectManual()} className="rounded-lg bg-light-primary px-4 py-3 font-label text-label-md text-light-on-primary disabled:opacity-50 dark:bg-dark-primary dark:text-dark-on-primary">Connect</button>
+          </div>
+
+          {error && <p role="alert" className="rounded-md bg-light-error-container p-3 text-body-sm text-light-on-error-container dark:bg-dark-error-container dark:text-dark-on-error-container">{error}</p>}
+          <button type="button" onClick={onDemo} className="rounded-lg border border-light-outline-variant px-4 py-3 font-label text-label-md text-light-on-surface dark:border-dark-outline-variant dark:text-dark-on-surface">Continue in Demo mode</button>
+        </div>
+      </section>
+    </div>
+  );
+}

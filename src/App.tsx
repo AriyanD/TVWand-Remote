@@ -1,38 +1,48 @@
+import { useState } from 'react';
 import { DPad } from './components/DPad';
 import { Keyboard } from './components/Keyboard';
 import { MediaControls } from './components/MediaControls';
 import { Padmouse } from './components/Padmouse';
 import { StatusBar } from './components/StatusBar';
 import { TopDock } from './components/TopDock';
-import { RemoteProvider } from './hooks/RemoteContext';
+import { TvPicker } from './components/TvPicker';
+import { RemoteProvider, useConnection } from './hooks/RemoteContext';
+import { connectionManager } from './lib/ConnectionManager';
 
-export default function App() {
+function RemoteScreen() {
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const connection = useConnection();
+
   return (
-    <RemoteProvider>
-      <div
-        className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col gap-gutter-md bg-light-surface p-page-margin dark:bg-dark-surface"
-        style={{
-          paddingTop: 'max(12px, env(safe-area-inset-top))',
-          paddingBottom: 'max(12px, env(safe-area-inset-bottom))',
-        }}
-      >
+    <>
+      <div className="mx-auto flex min-h-dvh w-full max-w-[430px] flex-col gap-gutter-md bg-light-surface p-page-margin dark:bg-dark-surface" style={{
+        paddingTop: 'max(12px, env(safe-area-inset-top))',
+        paddingBottom: 'max(12px, env(safe-area-inset-bottom))',
+      }}>
         <header className="flex flex-col gap-gutter-sm">
-          <StatusBar />
+          <StatusBar
+            tvName={connection.device?.name ?? (connection.status === 'demo' ? 'Demo mode' : 'No TV connected')}
+            connectionLabel={connection.message}
+            connected={connection.status === 'connected'}
+            onOpenSettings={() => setPickerOpen(true)}
+          />
           <TopDock />
         </header>
-
-        {/* The spare vertical space is used by the D-pad */}
-        <div className="flex flex-1 items-center">
-          <DPad />
-        </div>
-
-        <main className="flex flex-col gap-gutter-md">
-          <MediaControls />
-          <Padmouse />
-        </main>
-
+        <div className="flex flex-1 items-center"><DPad /></div>
+        <main className="flex flex-col gap-gutter-md"><MediaControls /><Padmouse /></main>
         <Keyboard />
       </div>
-    </RemoteProvider>
+      <TvPicker
+        open={pickerOpen}
+        snapshot={connection}
+        onClose={() => setPickerOpen(false)}
+        onDemo={() => { connectionManager.enableDemoMode(); setPickerOpen(false); }}
+        onDisconnect={() => { void connectionManager.disconnect(); }}
+      />
+    </>
   );
+}
+
+export default function App() {
+  return <RemoteProvider><RemoteScreen /></RemoteProvider>;
 }

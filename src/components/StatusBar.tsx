@@ -9,11 +9,10 @@ interface StatusBarProps {
   onOpenSettings?: () => void;
 }
 
-/** Connection status strip (TV name + state) with the cast/settings button. */
 export function StatusBar({
-  tvName = 'Living Room TV',
-  connectionLabel = 'Connected • Wi-Fi',
-  connected = true,
+  tvName = 'Demo mode',
+  connectionLabel = 'Not connected to a TV',
+  connected = false,
   onOpenSettings = () => undefined,
 }: StatusBarProps) {
   return (
@@ -23,30 +22,14 @@ export function StatusBar({
           <Icon name="tv" size={16} />
         </span>
         <div className="flex flex-col">
-          <span className="font-headline text-title-sm text-light-on-surface dark:text-dark-on-surface">
-            {tvName}
-          </span>
+          <span className="font-headline text-title-sm text-light-on-surface dark:text-dark-on-surface">{tvName}</span>
           <div className="flex items-center gap-gutter-xs">
-            <span
-              className={cx(
-                'h-2 w-2 rounded-full',
-                connected ? 'bg-success' : 'bg-light-outline dark:bg-dark-outline',
-              )}
-            />
-            <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              {connectionLabel}
-            </span>
+            <span className={cx('h-2 w-2 rounded-full', connected ? 'bg-success' : 'bg-light-outline dark:bg-dark-outline')} />
+            <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{connectionLabel}</span>
           </div>
         </div>
       </div>
-
-      <IconButton
-        icon="cast_connected"
-        iconSize={18}
-        label="TV connection settings"
-        onPress={onOpenSettings}
-        className="h-10 w-10"
-      />
+      <IconButton icon="cast_connected" iconSize={18} label="TV connection settings" onPress={onOpenSettings} className="h-10 w-10" />
     </div>
   );
 }
