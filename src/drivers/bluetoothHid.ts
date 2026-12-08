@@ -1,0 +1,72 @@
+import { Capacitor } from '@capacitor/core';
+import { BluetoothHidRemote } from '@pulsecast/capacitor-android-tv';
+import type { TvDevice, TvDriver } from './types';
+import type { RemoteAction, RemoteClient } from '../lib/remote';
+
+const capabilities = {
+  dpad: true, volume: true, channel: false, media: true, pointer: false,
+  text: true, power: false, voice: false, input: false, paste: false,
+};
+
+function requireAddress(device: TvDevice): string {
+  if (!device.host) throw new Error('The paired Bluetooth device is missing its address.');
+  return device.host;
+}
+
+const waitForConnection = async (address: string): Promise<void> => {
+  let subscription: { remove(): Promise<void> } | undefined;
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await new Promise<void>(async (resolve, reject) => {
+      subscription = await BluetoothHidRemote.addListener('bluetoothConnectionChanged', (event) => {
+        if (event.address?.toUpperCase() !== address.toUpperCase()) return;
+        if (event.connected) resolve();
+        else reject(new Error('Bluetooth connection to the TV was not established.'));
+      });
+      timeout = setTimeout(() => reject(new Error('Timed out waiting for the TV to finish the Bluetooth HID connection.')), 15000);
+      try {
+        await BluetoothHidRemote.connect({ address });
+      } catch (error) {
+        reject(error);
+      }
+    });
+  } finally {
+    if (timeout) clearTimeout(timeout);
+    await subscription?.remove();
+  }
+};
+
+export const bluetoothHidDriver: TvDriver = {
+  id: 'generic',
+  displayName: 'Bluetooth HID keyboard / remote',
+  transports: ['bluetooth'],
+  async discover(signal?: AbortSignal): Promise<TvDevice[]> {
+    if (Capacitor.getPlatform() !== 'android' || signal?.aborted) return [];
+    const status = await BluetoothHidRemote.getStatus();
+    if (!status.supported || !status.enabled) return [];
+    const result = await BluetoothHidRemote.listPairedDevices();
+    if (signal?.aborted) return [];
+    return result.devices.map((device) => ({
+      id: device.id,
+      name: device.name,
+      protocol: 'generic',
+      transport: 'bluetooth',
+      host: device.address,
+      model: 'Bluetooth HID host',
+    }));
+  },
+  async connect(device: TvDevice): Promise<RemoteClient> {
+    await waitForConnection(requireAddress(device));
+    return {
+      capabilities,
+      sendAction: (action: RemoteAction) => { void BluetoothHidRemote.sendAction({ action }).catch((error) => console.warn('[PulseCast] Bluetooth HID action failed.', error)); },
+      sendKey: (key: string) => { void BluetoothHidRemote.sendKey({ key }).catch((error) => console.warn('[PulseCast] Bluetooth HID key failed.', error)); },
+      sendText: (text: string) => { void BluetoothHidRemote.sendText({ text }).catch((error) => console.warn('[PulseCast] Bluetooth HID text failed.', error)); },
+      movePointer: () => undefined,
+      click: () => undefined,
+    };
+  },
+  async disconnect(): Promise<void> {
+    await BluetoothHidRemote.disconnect();
+  },
+};
