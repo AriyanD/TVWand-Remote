@@ -13,7 +13,7 @@ export function DPad() {
   const arrow = (action: RemoteAction, icon: string, label: string, position: string) => (
     <IconButton
       icon={icon}
-      iconSize={24}
+      iconSize={22}
       label={label}
       repeat
       onPress={() => remote.action(action)}
@@ -28,7 +28,7 @@ export function DPad() {
   return (
     <section
       aria-label="Navigation, volume and channel controls"
-      className="grid w-full grid-cols-[minmax(54px,0.72fr)_minmax(112px,1.3fr)_minmax(108px,1.2fr)] items-center gap-2 rounded-lg border border-light-outline-variant bg-light-surface-container p-2 dark:border-dark-outline-variant dark:bg-dark-surface-container"
+      className="grid w-full grid-cols-[48px_minmax(112px,1.3fr)_minmax(96px,1.2fr)] items-center gap-1.5 rounded-lg border border-light-outline-variant bg-light-surface-container p-1.5 dark:border-dark-outline-variant dark:bg-dark-surface-container"
     >
       <div className="flex min-w-0 flex-col gap-1.5">
         <IconButton icon="menu" iconSize={18} label="Menu" onPress={() => remote.action('menu')} className="h-8 w-full" />
@@ -36,7 +36,7 @@ export function DPad() {
         <IconButton icon="mic" iconSize={18} label="Voice search" variant="accent" onPress={() => remote.action('voice')} className="h-8 w-full" />
       </div>
 
-      <div className="grid h-[124px] w-[124px] max-w-full grid-cols-3 grid-rows-3 justify-self-center rounded-full border border-light-outline-variant bg-light-surface-container-high dark:border-dark-outline-variant dark:bg-dark-surface-container-high">
+      <div className="grid h-[112px] w-[112px] max-w-full grid-cols-3 grid-rows-3 justify-self-center rounded-full border border-light-outline-variant bg-light-surface-container-high dark:border-dark-outline-variant dark:bg-dark-surface-container-high">
         {arrow('up', 'keyboard_arrow_up', 'Up', 'col-start-2 row-start-1')}
         {arrow('left', 'keyboard_arrow_left', 'Left', 'col-start-1 row-start-2')}
         <IconButton
