@@ -29,7 +29,7 @@ export interface BluetoothHidPlugin {
   getStatus(): Promise<{ supported: boolean; enabled: boolean; registered: boolean; connected: boolean; hidDeviceRoleAvailable: boolean }>;
   start(): Promise<{ started: boolean; message: string }>;
   listPairedDevices(): Promise<{ devices: BluetoothHidDeviceInfo[]; registered: boolean }>;
-  connect(options: { address: string }): Promise<{ connecting: boolean }>;
+  connect(options: { address: string }): Promise<{ connecting: boolean; connected: boolean }>;
   disconnect(): Promise<void>;
   sendAction(options: { action: string }): Promise<void>;
   sendKey(options: { key: string; modifiers?: { ctrl?: boolean; shift?: boolean; alt?: boolean } }): Promise<void>;
