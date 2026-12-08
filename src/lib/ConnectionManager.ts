@@ -1,6 +1,6 @@
 import type { RemoteClient } from './remote';
 import { mockRemoteClient } from './remote';
-import type { TvDevice, TvDriver, TvProtocol } from '../drivers/types';
+import type { TvDevice, TvDriver, TvProtocol, TvPairingSession } from '../drivers/types';
 
 export type ConnectionStatus = 'demo' | 'disconnected' | 'discovering' | 'connecting' | 'connected';
 
@@ -66,6 +66,25 @@ export class ConnectionManager {
     return [...this.drivers.values()].map((driver) => ({
       id: driver.id, name: driver.displayName, transports: driver.transports,
     }));
+  }
+
+  async isPaired(device: TvDevice): Promise<boolean> {
+    const driver = this.drivers.get(device.protocol);
+    if (!driver?.isPaired) return true;
+    return driver.isPaired(device);
+  }
+
+  async beginPairing(device: TvDevice): Promise<TvPairingSession> {
+    const driver = this.drivers.get(device.protocol);
+    if (!driver?.beginPairing) throw new Error(`${driver?.displayName ?? device.protocol} does not support pairing in this build.`);
+    this.publish({ message: `Starting secure pairing with ${device.name}…` });
+    return driver.beginPairing(device);
+  }
+
+  async completePairing(device: TvDevice, sessionId: string, code: string): Promise<void> {
+    const driver = this.drivers.get(device.protocol);
+    if (!driver?.completePairing) throw new Error(`${driver?.displayName ?? device.protocol} does not support pairing in this build.`);
+    await driver.completePairing(device, sessionId, code);
   }
 
   async discover(signal?: AbortSignal): Promise<TvDevice[]> {
