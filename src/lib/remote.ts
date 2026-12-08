@@ -67,4 +67,6 @@ export const mockRemoteClient: RemoteClient = {
   sendText: (value) => console.debug('[PulseCast demo] text', value),
   movePointer: (dx, dy) => console.debug('[PulseCast demo] pointer', { dx, dy }),
   click: (button) => console.debug('[PulseCast demo] click', button),
+  startVoice: async () => { console.debug('[PulseCast demo] voice start'); },
+  stopVoice: async () => { console.debug('[PulseCast demo] voice stop'); },
 };
