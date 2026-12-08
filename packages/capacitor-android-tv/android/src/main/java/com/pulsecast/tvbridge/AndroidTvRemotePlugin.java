@@ -629,6 +629,7 @@ public class AndroidTvRemotePlugin extends Plugin {
                 int minBuffer = AudioRecord.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
                 if (minBuffer <= 0) throw new IllegalStateException("This phone does not support 8 kHz microphone capture.");
                 int bufferSize = Math.max(minBuffer, 16384);
+                activeVoiceSessionId = sessionId;
                 AudioRecord recorder = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,
                     sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bufferSize);
                 if (recorder.getState() != AudioRecord.STATE_INITIALIZED) {
@@ -636,7 +637,6 @@ public class AndroidTvRemotePlugin extends Plugin {
                     throw new IllegalStateException("Android could not initialize the microphone.");
                 }
                 voiceRecorder = recorder;
-                activeVoiceSessionId = sessionId;
                 voiceRecording = true;
                 recorder.startRecording();
                 voiceThread = new Thread(() -> streamVoiceAudio(recorder, sessionId), "pulsecast-tv-voice");
@@ -644,7 +644,7 @@ public class AndroidTvRemotePlugin extends Plugin {
                 voiceThread.start();
                 call.resolve();
             } catch (Exception exception) {
-                stopVoiceCapture(false);
+                stopVoiceCapture(true);
                 call.reject("Could not start voice search: " + safeMessage(exception), "VOICE_START_FAILED", exception);
             }
         });
