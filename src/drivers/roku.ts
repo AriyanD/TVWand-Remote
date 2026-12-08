@@ -92,7 +92,9 @@ export const rokuDriver: TvDriver = {
       },
       sendKey: (key) => { void send(host, key).catch(reportFailure); },
       sendText: (value) => {
-        for (const character of value) void send(host, character).catch(reportFailure);
+        void (async () => {
+          for (const character of value) await send(host, character);
+        })().catch(reportFailure);
       },
       movePointer: () => undefined,
       click: () => undefined,
