@@ -639,7 +639,8 @@ public class AndroidTvRemotePlugin extends Plugin {
                 voiceRecorder = recorder;
                 voiceRecording = true;
                 recorder.startRecording();
-                voiceThread = new Thread(() -> streamVoiceAudio(recorder, sessionId), "pulsecast-tv-voice");
+                final int capturedSessionId = sessionId;
+                voiceThread = new Thread(() -> streamVoiceAudio(recorder, capturedSessionId), "pulsecast-tv-voice");
                 voiceThread.setDaemon(true);
                 voiceThread.start();
                 call.resolve();
