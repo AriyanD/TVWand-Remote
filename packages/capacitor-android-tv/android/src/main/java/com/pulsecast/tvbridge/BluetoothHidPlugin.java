@@ -284,12 +284,17 @@ public class BluetoothHidPlugin extends Plugin {
                 call.reject("Pair the phone from the TV Bluetooth settings first.", "DEVICE_NOT_PAIRED");
                 return;
             }
+            if (hid.getConnectionState(device) == BluetoothProfile.STATE_CONNECTED) {
+                connectedDevice = device;
+                call.resolve(new JSObject().put("connecting", false).put("connected", true));
+                return;
+            }
             boolean accepted = hid.connect(device);
             if (!accepted) {
                 call.reject("The TV did not accept the Bluetooth HID connection request. Reconnect from the TV Bluetooth menu.", "HID_CONNECT_REJECTED");
                 return;
             }
-            call.resolve(new JSObject().put("connecting", true));
+            call.resolve(new JSObject().put("connecting", true).put("connected", false));
         } catch (Exception exception) {
             call.reject("Could not connect to the paired TV over Bluetooth: " + exception.getMessage(), "HID_CONNECT_FAILED", exception);
         }
