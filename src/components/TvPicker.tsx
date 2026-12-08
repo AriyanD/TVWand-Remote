@@ -19,12 +19,16 @@ const protocols: Array<{ id: TvProtocol; name: string }> = [
   { id: 'fire-tv', name: 'Amazon Fire TV' },
 ];
 
+interface PairingState { device: TvDevice; sessionId: string; }
+
 export function TvPicker({ open, snapshot, onClose, onDemo, onDisconnect }: TvPickerProps) {
   const [devices, setDevices] = useState<TvDevice[]>([]);
   const [busy, setBusy] = useState(false);
   const [host, setHost] = useState('');
   const [protocol, setProtocol] = useState<TvProtocol>('android-tv');
   const [error, setError] = useState('');
+  const [pairing, setPairing] = useState<PairingState | null>(null);
+  const [pin, setPin] = useState('');
 
   const refresh = async () => {
     setBusy(true);
@@ -40,6 +44,11 @@ export function TvPicker({ open, snapshot, onClose, onDemo, onDisconnect }: TvPi
 
   useEffect(() => {
     if (open) void refresh();
+    else {
+      setPairing(null);
+      setPin('');
+      setError('');
+    }
   }, [open]);
 
   if (!open) return null;
@@ -48,10 +57,39 @@ export function TvPicker({ open, snapshot, onClose, onDemo, onDisconnect }: TvPi
     setBusy(true);
     setError('');
     try {
+      if (device.protocol === 'android-tv') {
+        const paired = await connectionManager.isPaired(device);
+        if (!paired) {
+          const session = await connectionManager.beginPairing(device);
+          setPairing({ device, sessionId: session.sessionId });
+          setPin('');
+          return;
+        }
+      }
       await connectionManager.connect(device);
       onClose();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Could not connect to this TV');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const completePairing = async () => {
+    if (!pairing) return;
+    const code = pin.trim().toUpperCase();
+    if (!/^[0-9A-F]{6}$/.test(code)) {
+      setError('Enter the six-character hexadecimal code shown on your TV.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await connectionManager.completePairing(pairing.device, pairing.sessionId, code);
+      await connectionManager.connect(pairing.device);
+      onClose();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Pairing or connection failed');
     } finally {
       setBusy(false);
     }
@@ -95,6 +133,30 @@ export function TvPicker({ open, snapshot, onClose, onDemo, onDisconnect }: TvPi
             </div>
           )}
 
+          {pairing ? (
+            <section className="flex flex-col gap-3 rounded-xl border border-light-primary/50 bg-light-surface-container p-4 dark:border-dark-primary/50 dark:bg-dark-surface-container">
+              <div>
+                <h3 className="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Pair with {pairing.device.name}</h3>
+                <p className="mt-1 text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">A six-character code should now be visible on your TV. Enter that code below to securely pair this phone.</p>
+              </div>
+              <label className="flex flex-col gap-1 text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                TV pairing code
+                <input
+                  autoFocus
+                  value={pin}
+                  onChange={(event) => setPin(event.target.value.toUpperCase().replace(/[^0-9A-F]/g, '').slice(0, 6))}
+                  placeholder="A1B2C3"
+                  maxLength={6}
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  className="rounded-md border border-light-outline-variant bg-light-surface px-3 py-3 text-center font-label text-title-sm tracking-[0.35em] text-light-on-surface dark:border-dark-outline-variant dark:bg-dark-surface dark:text-dark-on-surface"
+                />
+              </label>
+              <button type="button" disabled={busy || pin.length !== 6} onClick={() => void completePairing()} className="rounded-lg bg-light-primary px-4 py-3 font-label text-label-md text-light-on-primary disabled:opacity-50 dark:bg-dark-primary dark:text-dark-on-primary">{busy ? 'Pairing…' : 'Pair and connect'}</button>
+              <button type="button" disabled={busy} onClick={() => { setPairing(null); setPin(''); setError(''); }} className="rounded-lg border border-light-outline-variant px-4 py-2 font-label text-label-sm text-light-on-surface dark:border-dark-outline-variant dark:text-dark-on-surface">Cancel pairing</button>
+            </section>
+          ) : (
+            <>
           <div className="flex items-center justify-between">
             <h3 className="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Nearby TVs</h3>
             <button type="button" disabled={busy} onClick={() => void refresh()} className="rounded-md border border-light-outline-variant px-3 py-2 text-label-sm text-light-primary disabled:opacity-50 dark:border-dark-outline-variant dark:text-dark-primary">{busy ? 'Searching…' : 'Scan again'}</button>
@@ -115,7 +177,7 @@ export function TvPicker({ open, snapshot, onClose, onDemo, onDisconnect }: TvPi
               <h3 className="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Saved TVs</h3>
               {snapshot.savedDevices.map((device) => (
                 <div key={device.id} className="flex items-center gap-2 rounded-lg border border-light-outline-variant p-3 dark:border-dark-outline-variant">
-                  <button type="button" disabled={busy} onClick={() => void connectionManager.connectSaved(device.id).then(onClose).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : 'Connection failed'))} className="min-w-0 flex-1 text-left disabled:opacity-50">
+                  <button type="button" disabled={busy} onClick={() => void connect(device)} className="min-w-0 flex-1 text-left disabled:opacity-50">
                     <span className="block truncate font-label text-label-md text-light-on-surface dark:text-dark-on-surface">{device.name}</span>
                     <span className="block text-body-sm text-light-on-surface-variant">{device.host ?? device.protocol}</span>
                   </button>
@@ -140,6 +202,9 @@ export function TvPicker({ open, snapshot, onClose, onDemo, onDisconnect }: TvPi
             <button type="button" disabled={busy || !host.trim()} onClick={() => void connectManual()} className="rounded-lg bg-light-primary px-4 py-3 font-label text-label-md text-light-on-primary disabled:opacity-50 dark:bg-dark-primary dark:text-dark-on-primary">Connect</button>
           </div>
 
+
+            </>
+          )}
           {error && <p role="alert" className="rounded-md bg-light-error-container p-3 text-body-sm text-light-on-error-container dark:bg-dark-error-container dark:text-dark-on-error-container">{error}</p>}
           <button type="button" onClick={onDemo} className="rounded-lg border border-light-outline-variant px-4 py-3 font-label text-label-md text-light-on-surface dark:border-dark-outline-variant dark:text-dark-on-surface">Continue in Demo mode</button>
         </div>
