@@ -45,6 +45,7 @@ export function TvPicker({ open, snapshot, onClose, onDemo, onDisconnect }: TvPi
   useEffect(() => {
     if (open) void refresh();
     else {
+      if (pairing) void connectionManager.cancelPairing(pairing.device, pairing.sessionId);
       setPairing(null);
       setPin('');
       setError('');
@@ -156,7 +157,7 @@ export function TvPicker({ open, snapshot, onClose, onDemo, onDisconnect }: TvPi
                 />
               </label>
               <button type="button" disabled={busy || pin.length !== 6} onClick={() => void completePairing()} className="rounded-lg bg-light-primary px-4 py-3 font-label text-label-md text-light-on-primary disabled:opacity-50 dark:bg-dark-primary dark:text-dark-on-primary">{busy ? 'Pairing…' : 'Pair and connect'}</button>
-              <button type="button" disabled={busy} onClick={() => { setPairing(null); setPin(''); setError(''); }} className="rounded-lg border border-light-outline-variant px-4 py-2 font-label text-label-sm text-light-on-surface dark:border-dark-outline-variant dark:text-dark-on-surface">Cancel pairing</button>
+              <button type="button" disabled={busy} onClick={() => { void connectionManager.cancelPairing(pairing.device, pairing.sessionId); setPairing(null); setPin(''); setError(''); }} className="rounded-lg border border-light-outline-variant px-4 py-2 font-label text-label-sm text-light-on-surface dark:border-dark-outline-variant dark:text-dark-on-surface">Cancel pairing</button>
             </section>
           ) : (
             <>
