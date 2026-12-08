@@ -223,7 +223,7 @@ final class AndroidTvIdentity {
     }
 
     private String serverAlias(String host) throws Exception {
-        byte[] digest = MessageDigest.getInstance("SHA-256").digest(host.trim().toLowerCase().getBytes(StandardCharsets.UTF_8));
+        byte[] digest = MessageDigest.getInstance("SHA-256").digest(host.trim().toLowerCase(Locale.US).getBytes(StandardCharsets.UTF_8));
         StringBuilder out = new StringBuilder("tv-");
         for (byte value : digest) out.append(String.format(Locale.US, "%02x", value & 0xFF));
         return out.toString();
