@@ -43,10 +43,22 @@ public class BluetoothHidPlugin extends Plugin {
         (byte)0x25,(byte)0x65,(byte)0x05,(byte)0x07,(byte)0x19,(byte)0x00,
         (byte)0x29,(byte)0x65,(byte)0x81,(byte)0x00,(byte)0xC0,
         (byte)0x05,(byte)0x0C,(byte)0x09,(byte)0x01,(byte)0xA1,(byte)0x01,
-        (byte)0x85,(byte)0x02,(byte)0x15,(byte)0x00,(byte)0x25,(byte)0x01,
-        (byte)0x09,(byte)0x01,(byte)0x15,(byte)0x00,(byte)0x26,(byte)0xFF,(byte)0x03,
-        (byte)0x19,(byte)0x00,(byte)0x2A,(byte)0xFF,(byte)0x03,(byte)0x75,(byte)0x10,
-        (byte)0x95,(byte)0x01,(byte)0x81,(byte)0x00,(byte)0xC0
+        (byte)0x85,(byte)0x02,(byte)0x15,(byte)0x00,(byte)0x26,(byte)0xFF,(byte)0x0F,
+        (byte)0x19,(byte)0x00,(byte)0x2A,(byte)0xFF,(byte)0x0F,(byte)0x75,(byte)0x10,
+        (byte)0x95,(byte)0x01,(byte)0x81,(byte)0x00,(byte)0xC0,
+        (byte)0x05,(byte)0x01,(byte)0x09,(byte)0x02,(byte)0xA1,(byte)0x01,
+        (byte)0x85,(byte)0x03,(byte)0x09,(byte)0x01,(byte)0xA1,(byte)0x00,
+        (byte)0x05,(byte)0x09,(byte)0x19,(byte)0x01,(byte)0x29,(byte)0x05,
+        (byte)0x15,(byte)0x00,(byte)0x25,(byte)0x01,(byte)0x95,(byte)0x05,
+        (byte)0x75,(byte)0x01,(byte)0x81,(byte)0x02,(byte)0x95,(byte)0x01,
+        (byte)0x75,(byte)0x03,(byte)0x81,(byte)0x03,(byte)0x05,(byte)0x01,
+        (byte)0x09,(byte)0x30,(byte)0x09,(byte)0x31,(byte)0x09,(byte)0x38,
+        (byte)0x15,(byte)0x81,(byte)0x25,(byte)0x7F,(byte)0x75,(byte)0x08,
+        (byte)0x95,(byte)0x03,(byte)0x81,(byte)0x06,(byte)0xC0,(byte)0xC0,
+        (byte)0x05,(byte)0x01,(byte)0x09,(byte)0x80,(byte)0xA1,(byte)0x01,
+        (byte)0x85,(byte)0x04,(byte)0x09,(byte)0x81,(byte)0x15,(byte)0x00,
+        (byte)0x25,(byte)0x01,(byte)0x75,(byte)0x01,(byte)0x95,(byte)0x01,
+        (byte)0x81,(byte)0x02,(byte)0xC0
     };
 
     private BluetoothAdapter adapter;
@@ -55,7 +67,7 @@ public class BluetoothHidPlugin extends Plugin {
     private boolean appRegistered = false;
     private PluginCall pendingStartCall;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
-    private final Executor callbackExecutor = command -> getActivity().runOnUiThread(command);
+    private final Executor callbackExecutor = command -> mainHandler.post(command);
 
     private final BluetoothProfile.ServiceListener profileListener = new BluetoothProfile.ServiceListener() {
         @Override public void onServiceConnected(int profile, BluetoothProfile proxy) {
@@ -142,7 +154,7 @@ public class BluetoothHidPlugin extends Plugin {
             call.reject("This Android device does not support Bluetooth HID Device mode. Use Wi-Fi control instead.", "BLUETOOTH_HID_UNSUPPORTED");
             return;
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !hasRequiredPermissions()) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !hasBluetoothPermissions()) {
             requestPermissionForAlias("bluetooth", call, "startPermissionCallback");
             return;
         }
@@ -188,8 +200,8 @@ public class BluetoothHidPlugin extends Plugin {
     private void registerHidApp() {
         if (hid == null || appRegistered) return;
         BluetoothHidDeviceAppSdpSettings sdp = new BluetoothHidDeviceAppSdpSettings(
-            "PulseCast Remote", "TV keyboard and remote control", "PulseCast", REPORT_DESCRIPTOR,
-            BluetoothHidDevice.SUBCLASS1_COMBO
+            "PulseCast Remote", "TV keyboard and remote control", "PulseCast",
+            BluetoothHidDevice.SUBCLASS1_COMBO, REPORT_DESCRIPTOR
         );
         try {
             boolean requested = hid.registerApp(sdp, null, null, callbackExecutor, hidCallback);
@@ -305,6 +317,11 @@ public class BluetoothHidPlugin extends Plugin {
         if (connectedDevice == null || hid == null) { call.reject("Connect to a TV over Bluetooth first.", "HID_NOT_CONNECTED"); return; }
         String action = call.getString("action");
         try {
+            if ("power".equals(action)) {
+                sendSystemControl((byte) 0x01);
+                call.resolve();
+                return;
+            }
             int consumer = consumerUsage(action);
             if (consumer != 0) {
                 sendConsumer(consumer);
@@ -379,6 +396,45 @@ public class BluetoothHidPlugin extends Plugin {
         if (!hid.sendReport(connectedDevice, 1, new byte[8])) throw new IllegalStateException("The TV did not acknowledge the keyboard key release.");
     }
 
+    private void sendSystemControl(byte usage) {
+        if (hid == null || connectedDevice == null) throw new IllegalStateException("Bluetooth TV is not connected.");
+        if (!hid.sendReport(connectedDevice, 4, new byte[] {usage})) throw new IllegalStateException("The TV rejected the system-control report.");
+        if (!hid.sendReport(connectedDevice, 4, new byte[] {0})) throw new IllegalStateException("The TV did not acknowledge the system-control release.");
+    }
+
+    @PluginMethod
+    public void movePointer(PluginCall call) {
+        if (connectedDevice == null || hid == null) { call.reject("Connect to a TV over Bluetooth first.", "HID_NOT_CONNECTED"); return; }
+        int dx = Math.max(-127, Math.min(127, call.getInt("dx", 0)));
+        int dy = Math.max(-127, Math.min(127, call.getInt("dy", 0)));
+        try {
+            sendPointer(0, dx, dy, 0);
+            call.resolve();
+        } catch (Exception exception) {
+            call.reject("Could not move the Bluetooth pointer: " + exception.getMessage(), "HID_POINTER_FAILED", exception);
+        }
+    }
+
+    @PluginMethod
+    public void clickPointer(PluginCall call) {
+        if (connectedDevice == null || hid == null) { call.reject("Connect to a TV over Bluetooth first.", "HID_NOT_CONNECTED"); return; }
+        String button = call.getString("button", "left");
+        int mask = "right".equals(button) ? 0x02 : 0x01;
+        try {
+            sendPointer(mask, 0, 0, 0);
+            sendPointer(0, 0, 0, 0);
+            call.resolve();
+        } catch (Exception exception) {
+            call.reject("Could not click with the Bluetooth pointer: " + exception.getMessage(), "HID_POINTER_FAILED", exception);
+        }
+    }
+
+    private void sendPointer(int buttons, int dx, int dy, int wheel) {
+        if (hid == null || connectedDevice == null) throw new IllegalStateException("Bluetooth TV is not connected.");
+        byte[] report = new byte[] {(byte)buttons, (byte)dx, (byte)dy, (byte)wheel};
+        if (!hid.sendReport(connectedDevice, 3, report)) throw new IllegalStateException("The TV rejected the mouse report.");
+    }
+
     private void sendConsumer(int usage) {
         if (hid == null || connectedDevice == null) throw new IllegalStateException("Bluetooth TV is not connected.");
         byte[] report = new byte[] {(byte)usage, (byte)(usage >> 8)};
@@ -392,6 +448,10 @@ public class BluetoothHidPlugin extends Plugin {
             case "volume_up": return 0x00E9;
             case "volume_down": return 0x00EA;
             case "mute": return 0x00E2;
+            case "channel_up": return 0x009C;
+            case "channel_down": return 0x009D;
+            case "input": return 0x01A2;
+            case "voice": return 0x0CF0;
             case "play_pause": return 0x00CD;
             case "rewind": return 0x00B4;
             case "fast_forward": return 0x00B3;
@@ -410,10 +470,7 @@ public class BluetoothHidPlugin extends Plugin {
             case "back": case "escape": return 0x29;
             case "home": return 0x4A;
             case "menu": return 0x65;
-            case "power": return 0x66;
-            case "input": return 0x46;
-            case "channel_up": return 0x4B;
-            case "channel_down": return 0x4E;
+            case "power": return 0x00;
             default: return 0;
         }
     }
