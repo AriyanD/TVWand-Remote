@@ -38,9 +38,13 @@ const ACTION_KEYS: Partial<Record<RemoteAction, string>> = {
   channel_down: 'ChannelDown',
 };
 
-function xmlFlag(xml: string, tag: string): boolean {
+function xmlValue(xml: string, tag: string): string {
   const match = xml.match(new RegExp('<' + tag + '>(.*?)</' + tag + '>', 'i'));
-  return match?.[1]?.trim().toLowerCase() === 'true';
+  return match?.[1]?.trim() ?? '';
+}
+
+function xmlFlag(xml: string, tag: string): boolean {
+  return xmlValue(xml, tag).toLowerCase() === 'true';
 }
 
 function reportFailure(error: unknown): void {
@@ -90,7 +94,8 @@ export const rokuDriver: TvDriver = {
     const host = device.host;
     // Read model-specific capabilities instead of assuming every Roku is a Roku TV.
     const { xml } = await AndroidTvDiscovery.rokuDeviceInfo({ host });
-    const isTv = xmlFlag(xml, 'is-tv');
+    const modelName = xmlValue(xml, 'model-name');
+    const isTv = /\\btv\\b/i.test(modelName);
     const capabilities: RemoteCapabilities = {
       ...ROKU_BASE_CAPABILITIES,
       volume: xmlFlag(xml, 'supports-audio-volume-control') || isTv,
