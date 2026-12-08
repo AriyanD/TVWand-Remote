@@ -26,5 +26,6 @@ export interface TvDriver {
   isPaired?(device: TvDevice): Promise<boolean>;
   beginPairing?(device: TvDevice): Promise<TvPairingSession>;
   completePairing?(device: TvDevice, sessionId: string, code: string): Promise<void>;
+  cancelPairing?(device: TvDevice, sessionId: string): Promise<void>;
   disconnect?(): Promise<void>;
 }
