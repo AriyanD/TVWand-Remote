@@ -8,6 +8,8 @@ import { connectionManager } from '../lib/ConnectionManager';
 import type { ConnectionSnapshot } from '../lib/ConnectionManager';
 
 interface Actions {
+  capabilities: RemoteCapabilities;
+  unsupported: (title: string, message: string) => void;
   action: (action: RemoteAction) => void;
   key: (key: string, label?: string, modifiers?: KeyModifiers) => void;
   click: (button: 'left' | 'right') => void;
@@ -22,6 +24,8 @@ const FeedbackContext = createContext<FeedbackState>({ text: 'Ready', visible: f
 const ConnectionContext = createContext<ConnectionSnapshot>(connectionManager.getSnapshot());
 const FEEDBACK_MS = 2800;
 
+interface UnsupportedDialogState { title: string; message: string }
+
 const ACTION_CAPABILITY: Record<RemoteAction, keyof RemoteCapabilities> = {
   power: 'power', back: 'dpad', forward: 'dpad', home: 'dpad', menu: 'dpad',
   input: 'input', voice: 'voice', up: 'dpad', down: 'dpad', left: 'dpad',
@@ -32,6 +36,7 @@ const ACTION_CAPABILITY: Record<RemoteAction, keyof RemoteCapabilities> = {
 
 export function RemoteProvider({ client, children }: { client?: RemoteClient; children: ReactNode }) {
   const [feedback, setFeedback] = useState<FeedbackState>({ text: 'Ready', visible: false });
+  const [unsupportedDialog, setUnsupportedDialog] = useState<UnsupportedDialogState | null>(null);
   const [connection, setConnection] = useState(connectionManager.getSnapshot());
   const timer = useRef<number>();
 
@@ -47,6 +52,8 @@ export function RemoteProvider({ client, children }: { client?: RemoteClient; ch
   const supports = (capability: keyof RemoteCapabilities): boolean => activeClient.capabilities[capability];
 
   const actions = useMemo<Actions>(() => ({
+    capabilities: activeClient.capabilities,
+    unsupported: (title, message) => setUnsupportedDialog({ title, message }),
     action: (action) => {
       const capability = ACTION_CAPABILITY[action];
       if (!supports(capability)) {
@@ -88,7 +95,18 @@ export function RemoteProvider({ client, children }: { client?: RemoteClient; ch
   return (
     <ActionsContext.Provider value={actions}>
       <ConnectionContext.Provider value={connection}>
-        <FeedbackContext.Provider value={feedback}>{children}</FeedbackContext.Provider>
+        <FeedbackContext.Provider value={feedback}>
+          {children}
+          {unsupportedDialog && (
+            <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 px-6" role="presentation" onClick={() => setUnsupportedDialog(null)}>
+              <section role="alertdialog" aria-modal="true" aria-labelledby="unsupported-title" aria-describedby="unsupported-message" className="w-full max-w-sm rounded-2xl border border-light-outline-variant bg-light-surface p-5 shadow-2xl dark:border-dark-outline-variant dark:bg-dark-surface-container">
+                <h2 id="unsupported-title" className="font-label text-title-lg text-light-on-surface dark:text-dark-on-surface">{unsupportedDialog.title}</h2>
+                <p id="unsupported-message" className="mt-2 font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant">{unsupportedDialog.message}</p>
+                <button type="button" autoFocus onClick={() => setUnsupportedDialog(null)} className="mt-5 min-h-11 w-full rounded-xl bg-light-primary px-4 font-label text-label-lg text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary">Got it</button>
+              </section>
+            </div>
+          )}
+        </FeedbackContext.Provider>
       </ConnectionContext.Provider>
     </ActionsContext.Provider>
   );
