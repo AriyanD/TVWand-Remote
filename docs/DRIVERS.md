@@ -13,11 +13,12 @@ PulseCast keeps UI controls transport-agnostic. Protocol-specific code lives in 
 - [ ] Physical Android TV / Google TV validation, including reconnect behaviour across TV models
 - [ ] Samsung Tizen WebSocket pairing and key/text input
 - [ ] LG webOS SSAP pairing, pointer and text input
-- [ ] Roku ECP HTTP transport
+- [x] Android native SSDP discovery and Roku ECP key/text transport
+- [ ] Roku physical-device validation and per-model capability verification
 - [ ] Android Bluetooth HID fallback
 - [ ] Fire TV ADB transport and iOS Wi-Fi drivers
 
-**Important:** the Android TV Remote v2 code path compiles, but has not yet been verified against a physical TV. A successful CI build is not hardware validation. The driver reports pointer and voice capabilities as unavailable rather than simulating them. The current UI trackpad therefore remains unsupported on Android TV Remote v2.
+**Important:** the Android TV Remote v2 code path compiles, but has not yet been verified against a physical TV. A successful CI build is not hardware validation. The Android TV Remote v2 driver reports pointer and voice capabilities as unavailable rather than simulating them. The current UI dims those controls and explains the supported alternative when tapped. Roku ECP discovery and basic key/text transport are implemented on Android, but still need physical-device validation; Roku pointer and voice capabilities are not advertised.
 
 ## Android setup
 
@@ -35,6 +36,7 @@ The local plugin is installed from `packages/capacitor-android-tv` and is auto-r
 
 - Store only non-secret TV metadata in the current saved-device store.
 - Never store pairing codes, access tokens, private keys or client certificates in local storage or logs.
+- Roku discovery uses SSDP and Roku control uses the local ECP HTTP service on port 8060. Commands are restricted to ECP keypress paths; no credentials are requested or stored.
 - The Android TV client identity is persisted in an app-private PKCS12 store. On Android 6+ the store is encrypted with an AES key held by Android Keystore; Android 5.1 uses app-private internal storage.
 - Android NSD discovery runs natively. It searches for `_androidtvremote2._tcp.`; manual IP remains necessary on networks that block multicast.
 - The pairing channel accepts the TV's self-signed certificate only during explicit user-approved pairing. The resulting certificate is stored and pinned for subsequent control-channel connections.
