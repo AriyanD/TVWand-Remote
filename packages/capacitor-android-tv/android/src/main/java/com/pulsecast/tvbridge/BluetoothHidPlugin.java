@@ -100,7 +100,8 @@ public class BluetoothHidPlugin extends Plugin {
                     try {
                         Intent discoverable = new Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE);
                         discoverable.putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 300);
-                        getActivity().startActivity(discoverable);
+                        discoverable.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        getContext().startActivity(discoverable);
                         pending.resolve(new JSObject().put("started", true).put("message", "Approve Bluetooth visibility, then open the TV Bluetooth menu and pair with this phone."));
                     } catch (Exception exception) {
                         pending.reject("Could not request Bluetooth visibility: " + exception.getMessage(), "BLUETOOTH_DISCOVERABLE_FAILED");
@@ -163,14 +164,14 @@ public class BluetoothHidPlugin extends Plugin {
 
     @PermissionCallback
     private void startPermissionCallback(PluginCall call) {
-        if (!hasRequiredPermissions()) {
+        if (!hasBluetoothPermissions()) {
             call.reject("Bluetooth Nearby Devices permission is required to enable Bluetooth remote mode.", "BLUETOOTH_PERMISSION_DENIED");
             return;
         }
         startInternal(call);
     }
 
-    private boolean hasRequiredPermissions() {
+    private boolean hasBluetoothPermissions() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true;
         return getPermissionState("bluetooth") == com.getcapacitor.PermissionState.GRANTED;
     }
@@ -222,7 +223,7 @@ public class BluetoothHidPlugin extends Plugin {
 
     @PluginMethod
     public void listPairedDevices(PluginCall call) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !hasRequiredPermissions()) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !hasBluetoothPermissions()) {
             requestPermissionForAlias("bluetooth", call, "listPermissionCallback");
             return;
         }
@@ -231,7 +232,7 @@ public class BluetoothHidPlugin extends Plugin {
 
     @PermissionCallback
     private void listPermissionCallback(PluginCall call) {
-        if (!hasRequiredPermissions()) {
+        if (!hasBluetoothPermissions()) {
             call.reject("Bluetooth Nearby Devices permission is required.", "BLUETOOTH_PERMISSION_DENIED");
             return;
         }
@@ -267,7 +268,7 @@ public class BluetoothHidPlugin extends Plugin {
             call.reject("Choose a valid paired Bluetooth device.", "INVALID_BLUETOOTH_ADDRESS");
             return;
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !hasRequiredPermissions()) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !hasBluetoothPermissions()) {
             requestPermissionForAlias("bluetooth", call, "connectPermissionCallback");
             return;
         }
@@ -276,7 +277,7 @@ public class BluetoothHidPlugin extends Plugin {
 
     @PermissionCallback
     private void connectPermissionCallback(PluginCall call) {
-        if (!hasRequiredPermissions()) {
+        if (!hasBluetoothPermissions()) {
             call.reject("Bluetooth Nearby Devices permission is required.", "BLUETOOTH_PERMISSION_DENIED");
             return;
         }
