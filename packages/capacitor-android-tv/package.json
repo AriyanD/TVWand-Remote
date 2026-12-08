@@ -1,0 +1,14 @@
+{
+  "name": "@pulsecast/capacitor-android-tv",
+  "version": "0.1.0",
+  "description": "Native Android TV Remote discovery bridge for PulseCast Remote",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/definitions.ts",
+  "files": ["android", "src"],
+  "capacitor": {
+    "android": {
+      "src": "android"
+    }
+  }
+}
