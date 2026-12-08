@@ -3,6 +3,7 @@ package com.pulsecast.tvbridge;
 import android.content.Context;
 import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
@@ -15,10 +16,16 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 import java.io.InputStream;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.math.BigInteger;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
+import java.net.Socket;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
 import java.security.MessageDigest;
@@ -168,6 +175,109 @@ public class AndroidTvRemotePlugin extends Plugin {
         } catch (IllegalArgumentException exception) {
             call.reject("Android rejected the Android TV discovery request.", "DISCOVERY_FAILED", exception);
         }
+    }
+
+
+    @PluginMethod
+    public void discoverRoku(PluginCall call) {
+        final int timeoutMs = Math.max(1000, Math.min(call.getInt("timeoutMs", 4500), 10000));
+        ioExecutor.execute(() -> {
+            WifiManager wifi = (WifiManager) getContext().getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            WifiManager.MulticastLock multicastLock = null;
+            JSArray devices = new JSArray();
+            Set<String> seen = new HashSet<>();
+            try {
+                if (wifi != null) {
+                    multicastLock = wifi.createMulticastLock("pulsecast-roku-discovery");
+                    multicastLock.setReferenceCounted(false);
+                    multicastLock.acquire();
+                }
+                try (DatagramSocket socket = new DatagramSocket(null)) {
+                    socket.setReuseAddress(true);
+                    socket.bind(new InetSocketAddress(0));
+                    socket.setSoTimeout(250);
+                    String request = "M-SEARCH * HTTP/1.1\r\n"
+                        + "HOST: 239.255.255.250:1900\r\n"
+                        + "MAN: \"ssdp:discover\"\r\n"
+                        + "MX: 2\r\n"
+                        + "ST: roku:ecp\r\n\r\n";
+                    byte[] requestBytes = request.getBytes(StandardCharsets.US_ASCII);
+                    socket.send(new DatagramPacket(requestBytes, requestBytes.length, InetAddress.getByName("239.255.255.250"), 1900));
+                    long deadline = System.currentTimeMillis() + timeoutMs;
+                    byte[] buffer = new byte[4096];
+                    while (System.currentTimeMillis() < deadline) {
+                        try {
+                            DatagramPacket response = new DatagramPacket(buffer, buffer.length);
+                            socket.receive(response);
+                            String headers = new String(response.getData(), response.getOffset(), response.getLength(), StandardCharsets.US_ASCII);
+                            String location = headerValue(headers, "LOCATION");
+                            if (location == null) continue;
+                            URI uri = new URI(location);
+                            String host = uri.getHost();
+                            if (host == null || host.trim().isEmpty() || !seen.add(host)) continue;
+                            String server = headerValue(headers, "SERVER");
+                            JSObject device = new JSObject();
+                            device.put("id", "roku:" + host);
+                            device.put("host", host);
+                            device.put("name", server == null || server.trim().isEmpty() ? "Roku TV" : "Roku • " + server.trim());
+                            devices.put(device);
+                        } catch (java.net.SocketTimeoutException ignored) {
+                            // Continue until the discovery window expires.
+                        } catch (Exception ignored) {
+                            // Ignore malformed SSDP responses; one device must not abort discovery.
+                        }
+                    }
+                }
+                JSObject result = new JSObject();
+                result.put("devices", devices);
+                call.resolve(result);
+            } catch (Exception exception) {
+                call.reject("Could not discover Roku devices on the local network: " + safeMessage(exception), "ROKU_DISCOVERY_FAILED", exception);
+            } finally {
+                if (multicastLock != null && multicastLock.isHeld()) multicastLock.release();
+            }
+        });
+    }
+
+    private String headerValue(String headers, String name) {
+        String prefix = name.toLowerCase(java.util.Locale.US) + ":";
+        for (String line : headers.split("\\r?\\n")) {
+            if (line.toLowerCase(java.util.Locale.US).startsWith(prefix)) return line.substring(line.indexOf(':') + 1).trim();
+        }
+        return null;
+    }
+
+    @PluginMethod
+    public void rokuCommand(PluginCall call) {
+        String host = call.getString("host");
+        String path = call.getString("path");
+        if (host == null || host.trim().isEmpty() || path == null
+            || !path.matches("/keypress/[A-Za-z0-9_%.-]{1,120}")) {
+            call.reject("A valid Roku host and ECP keypress path are required.", "INVALID_ROKU_COMMAND");
+            return;
+        }
+        final String target = host.trim();
+        ioExecutor.execute(() -> {
+            try (Socket socket = new Socket()) {
+                socket.connect(new InetSocketAddress(target, 8060), 4000);
+                socket.setSoTimeout(4000);
+                OutputStream output = socket.getOutputStream();
+                String request = "POST " + path + " HTTP/1.1\r\n"
+                    + "Host: " + target + ":8060\r\n"
+                    + "Content-Length: 0\r\n"
+                    + "Connection: close\r\n\r\n";
+                output.write(request.getBytes(StandardCharsets.US_ASCII));
+                output.flush();
+                BufferedReader reader = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));
+                String status = reader.readLine();
+                if (status == null || !(status.contains(" 200 ") || status.contains(" 201 ") || status.contains(" 202 ") || status.contains(" 204 "))) {
+                    throw new IllegalStateException(status == null ? "Roku did not return an HTTP response." : "Roku rejected the command: " + status);
+                }
+                call.resolve();
+            } catch (Exception exception) {
+                call.reject("Could not send the command to Roku: " + safeMessage(exception), "ROKU_COMMAND_FAILED", exception);
+            }
+        });
     }
 
     @PluginMethod
