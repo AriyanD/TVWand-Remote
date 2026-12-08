@@ -83,7 +83,7 @@ export const rokuDriver: TvDriver = {
     if (!device.host) throw new Error('Roku device is missing its network address.');
     const host = device.host;
     // A successful ECP device-info request verifies that the device is reachable.
-    await AndroidTvDiscovery.rokuCommand({ host, path: '/keypress/Home' });
+    await AndroidTvDiscovery.rokuCommand({ host, path: '/query/device-info' });
     return {
       capabilities: ROKU_CAPABILITIES,
       sendAction: (action) => {
