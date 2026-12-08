@@ -1,12 +1,11 @@
 import { Capacitor } from '@capacitor/core';
-import type { PluginListenerHandle } from '@capacitor/core';
 import { AndroidTvDiscovery } from '@pulsecast/capacitor-android-tv';
 import type { AndroidTvCapabilities } from '@pulsecast/capacitor-android-tv';
 import type { TvDevice, TvDriver } from './types';
 import type { RemoteClient } from '../lib/remote';
 import { connectionManager } from '../lib/ConnectionManager';
 
-let connectionLostListener: PluginListenerHandle | null = null;
+let connectionLostListener: { remove(): Promise<void> } | null = null;
 
 function requireHost(device: TvDevice): string {
   if (!device.host) throw new Error('Android TV device is missing its network address.');
