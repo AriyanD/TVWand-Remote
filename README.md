@@ -14,7 +14,7 @@ npm run build
 
 The app has a transport-agnostic driver contract, a connection manager, saved TV metadata, a TV picker and an explicit Demo mode. Demo mode only logs commands locally; it does not control a physical TV.
 
-Android TV / Google TV now has a native Android TV Remote v2 implementation: mDNS discovery, secure PIN pairing, a persistent client certificate, TLS command connection and basic key, volume, channel, media and text controls. **The code path is implemented, but it still needs validation against a physical Android TV / Google TV.** The current Remote v2 driver does not expose mouse-pointer or voice control.
+Android TV / Google TV now has a native Android TV Remote v2 implementation: mDNS discovery, secure PIN pairing, a persistent client certificate, TLS command connection and basic key, volume, channel, media and text controls. **The code path is implemented, but it still needs validation against a physical Android TV / Google TV.** The current Remote v2 driver does not expose mouse-pointer or voice control; those controls are dimmed and show an explanation with the D-pad or physical TV microphone as the supported alternative. Android now also includes initial Roku ECP discovery and basic key/text commands. Roku support still requires physical-device validation.
 
 To generate and sync the Android platform:
 
