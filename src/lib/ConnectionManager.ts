@@ -134,6 +134,17 @@ export class ConnectionManager {
     await this.connect(device, false);
   }
 
+  handleConnectionLost(reason?: string): void {
+    if (this.snapshot.status !== 'connected') return;
+    this.activeDriver = null;
+    this.activeClient = mockRemoteClient;
+    this.publish({
+      status: 'disconnected',
+      device: null,
+      message: reason ? `TV connection lost: ${reason}` : 'TV connection lost. Reconnect to continue.',
+    });
+  }
+
   async disconnect(): Promise<void> {
     try {
       await this.activeDriver?.disconnect?.();
