@@ -38,7 +38,7 @@ export interface RemoteClient {
   sendAction(action: RemoteAction): void;
   /** A single character, or 'Backspace' | 'Enter' | 'Space'. */
   sendKey(key: string, modifiers?: KeyModifiers): void;
-  sendText(text: string): void;
+  sendText(text: string): Promise<void>;
   movePointer(dx: number, dy: number): void;
   click(button: 'left' | 'right'): void;
   startVoice(): Promise<void>;
@@ -64,7 +64,7 @@ export const mockRemoteClient: RemoteClient = {
   capabilities: DEMO_CAPABILITIES,
   sendAction: (action) => console.debug('[PulseCast demo] action', action),
   sendKey: (key, modifiers) => console.debug('[PulseCast demo] key', key, modifiers),
-  sendText: (value) => console.debug('[PulseCast demo] text', value),
+  sendText: async (value) => { console.debug('[PulseCast demo] text', value); },
   movePointer: (dx, dy) => console.debug('[PulseCast demo] pointer', { dx, dy }),
   click: (button) => console.debug('[PulseCast demo] click', button),
   startVoice: async () => { console.debug('[PulseCast demo] voice start'); },

@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { Capacitor } from '@capacitor/core';
 
 import { tap } from '../lib/haptics';
 import { ACTION_LABELS } from '../lib/remote';
@@ -13,10 +14,10 @@ interface Actions {
   action: (action: RemoteAction) => void;
   key: (key: string, label?: string, modifiers?: KeyModifiers) => void;
   click: (button: 'left' | 'right') => void;
-  startVoice: () => void;
-  stopVoice: () => void;
+  startVoice: () => Promise<void>;
+  stopVoice: () => Promise<void>;
   move: (dx: number, dy: number) => void;
-  pasteClipboard: () => Promise<void>;
+  sendText: (text: string) => Promise<void>;
 }
 
 interface FeedbackState { text: string; visible: boolean }
@@ -59,6 +60,20 @@ export function RemoteProvider({ client, children }: { client?: RemoteClient; ch
 
   useEffect(() => connectionManager.subscribe(() => setConnection(connectionManager.getSnapshot())), []);
 
+  const autoConnectAttempted = useRef(false);
+  useEffect(() => {
+    if (Capacitor.getPlatform() !== 'android' || autoConnectAttempted.current) return;
+    autoConnectAttempted.current = true;
+    const lastBluetoothDevice = connectionManager.getSnapshot().savedDevices
+      .filter((device) => device.transport === 'bluetooth')
+      .sort((a, b) => (b.lastConnectedAt ?? b.savedAt) - (a.lastConnectedAt ?? a.savedAt))[0];
+    if (lastBluetoothDevice) {
+      void connectionManager.connectSaved(lastBluetoothDevice.id).catch((error) => {
+        console.info('[PulseCast] Automatic Bluetooth reconnect did not complete:', error);
+      });
+    }
+  }, []);
+
   const show = useCallback((text: string) => {
     setFeedback({ text, visible: true });
     window.clearTimeout(timer.current);
@@ -79,7 +94,7 @@ export function RemoteProvider({ client, children }: { client?: RemoteClient; ch
       }
       activeClient.sendAction(action);
       tap();
-      show(connection.status === 'demo' ? `Demo • ${ACTION_LABELS[action]}` : ACTION_LABELS[action]);
+      show(ACTION_LABELS[action]);
     },
     key: (key, label, modifiers) => {
       if (!supports('text')) { setUnsupportedDialog({ title: 'Text input unavailable', message: capabilityFallback('text') }); return; }
@@ -102,16 +117,18 @@ export function RemoteProvider({ client, children }: { client?: RemoteClient; ch
     move: (dx, dy) => {
       if (supports('pointer')) activeClient.movePointer(dx, dy);
     },
-    pasteClipboard: async () => {
-      if (!supports('paste') || !supports('text')) { setUnsupportedDialog({ title: 'Clipboard paste unavailable', message: capabilityFallback('paste') }); return; }
+    sendText: async (value) => {
+      if (!supports('text')) { setUnsupportedDialog({ title: 'Text input unavailable', message: capabilityFallback('text') }); throw new Error('Text input is not supported by this connection.'); }
+      if (!value) return;
       try {
-        const value = await navigator.clipboard.readText();
-        if (value) activeClient.sendText(value);
-        show(value ? 'Sent text to TV' : 'Clipboard is empty');
-      } catch {
-        show('Clipboard unavailable');
+        await activeClient.sendText(value);
+        tap();
+        show(`Sent ${value.length} characters`);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Could not send text to the TV.';
+        show(message);
+        throw error;
       }
-      tap();
     },
   }), [activeClient, connection.status, show]);
 

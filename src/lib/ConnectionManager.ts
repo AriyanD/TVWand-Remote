@@ -1,8 +1,8 @@
 import type { RemoteClient } from './remote';
-import { mockRemoteClient } from './remote';
-import type { TvDevice, TvDriver, TvProtocol, TvPairingSession } from '../drivers/types';
+import { NO_CAPABILITIES } from './remote';
+import type { TvDevice, TvDriver, TvProtocol, TvPairingSession, TvTransport } from '../drivers/types';
 
-export type ConnectionStatus = 'demo' | 'disconnected' | 'discovering' | 'connecting' | 'connected';
+export type ConnectionStatus = 'disconnected' | 'discovering' | 'connecting' | 'connected';
 
 export interface SavedTvDevice extends TvDevice {
   savedAt: number;
@@ -27,10 +27,19 @@ export class ConnectionManager {
   private drivers = new Map<TvProtocol, TvDriver>();
   private listeners = new Set<() => void>();
   private activeDriver: TvDriver | null = null;
-  private activeClient: RemoteClient = mockRemoteClient;
+  private activeClient: RemoteClient = {
+    capabilities: NO_CAPABILITIES,
+    sendAction: () => undefined,
+    sendKey: () => undefined,
+    sendText: async () => undefined,
+    movePointer: () => undefined,
+    click: () => undefined,
+    startVoice: async () => undefined,
+    stopVoice: async () => undefined,
+  };
   private snapshot: ConnectionSnapshot = {
-    status: 'demo', device: null, savedDevices: this.readSavedDevices(),
-    message: 'Demo mode — no TV is connected',
+    status: 'disconnected', device: null, savedDevices: this.readSavedDevices(),
+    message: 'No device connected',
   };
   readonly remoteClient: RemoteClient;
 
@@ -94,15 +103,16 @@ export class ConnectionManager {
     await driver.completePairing(device, sessionId, code);
   }
 
-  async discover(signal?: AbortSignal): Promise<TvDevice[]> {
-    this.publish({ status: 'discovering', message: 'Searching for TVs on your network…' });
+  async discover(transport?: TvTransport, signal?: AbortSignal): Promise<TvDevice[]> {
+    const drivers = [...this.drivers.values()].filter((driver) => !transport || driver.transports.includes(transport));
+    this.publish({ status: 'discovering', message: transport === 'bluetooth' ? 'Loading paired Bluetooth devices…' : 'Searching for TVs on your network…' });
     const results = await Promise.all(
-      [...this.drivers.values()].map((driver) => driver.discover(signal).catch(() => [] as TvDevice[])),
+      drivers.map((driver) => driver.discover(signal).catch(() => [] as TvDevice[])),
     );
     const devices = results.flat();
     this.publish({
       status: this.snapshot.device ? 'connected' : 'disconnected',
-      message: devices.length ? `Found ${devices.length} device(s)` : 'No compatible TV was found',
+      message: devices.length ? `Found ${devices.length} ${transport === 'bluetooth' ? 'paired Bluetooth device(s)' : 'TV(s)'}` : transport === 'bluetooth' ? 'No paired Bluetooth TV was found' : 'No compatible TV was found',
     });
     return devices;
   }
@@ -137,9 +147,10 @@ export class ConnectionManager {
   }
 
   handleConnectionLost(reason?: string): void {
-    if (this.snapshot.status !== 'connected') return;
+    // A discovery scan flips the status to 'discovering' even while a TV is connected, so key off the driver.
+    if (!this.activeDriver) return;
     this.activeDriver = null;
-    this.activeClient = mockRemoteClient;
+    this.activeClient = { capabilities: NO_CAPABILITIES, sendAction: () => undefined, sendKey: () => undefined, sendText: async () => undefined, movePointer: () => undefined, click: () => undefined, startVoice: async () => undefined, stopVoice: async () => undefined };
     this.publish({
       status: 'disconnected',
       device: null,
@@ -147,22 +158,28 @@ export class ConnectionManager {
     });
   }
 
+  /** The link dropped but the driver is retrying by itself: keep the client, show progress instead of "lost". */
+  handleReconnecting(message?: string): void {
+    if (!this.activeDriver || this.snapshot.status !== 'connected') return;
+    this.publish({ status: 'connecting', message: message ?? 'Connection dropped — reconnecting…' });
+  }
+
+  handleReconnected(): void {
+    const device = this.snapshot.device;
+    if (!this.activeDriver || !device || this.snapshot.status !== 'connecting') return;
+    this.publish({ status: 'connected', message: `Connected • ${device.transport === 'wifi' ? 'Wi-Fi' : 'Bluetooth'}` });
+  }
+
   async disconnect(): Promise<void> {
     try {
       await this.activeDriver?.disconnect?.();
     } finally {
       this.activeDriver = null;
-      this.activeClient = mockRemoteClient;
+      this.activeClient = { capabilities: NO_CAPABILITIES, sendAction: () => undefined, sendKey: () => undefined, sendText: async () => undefined, movePointer: () => undefined, click: () => undefined, startVoice: async () => undefined, stopVoice: async () => undefined };
       this.publish({ status: 'disconnected', device: null, message: 'Disconnected' });
     }
   }
 
-  enableDemoMode(): void {
-    void this.activeDriver?.disconnect?.();
-    this.activeDriver = null;
-    this.activeClient = mockRemoteClient;
-    this.publish({ status: 'demo', device: null, message: 'Demo mode — no TV is connected' });
-  }
 
   forget(id: string): void {
     const savedDevices = this.snapshot.savedDevices.filter((device) => device.id !== id);

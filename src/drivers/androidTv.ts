@@ -69,7 +69,7 @@ export const androidTvDriver: TvDriver = {
       capabilities,
       sendAction: (action) => { void AndroidTvDiscovery.sendAction({ action }).catch(reportSendFailure); },
       sendKey: (key, modifiers) => { void AndroidTvDiscovery.sendKey({ key, modifiers }).catch(reportSendFailure); },
-      sendText: (text) => { void AndroidTvDiscovery.sendText({ text }).catch(reportSendFailure); },
+      sendText: (text) => AndroidTvDiscovery.sendText({ text }),
       // Remote v2 has no mouse/pointer movement command. Do not emulate it as D-pad input.
       movePointer: () => undefined,
       click: () => undefined,

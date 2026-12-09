@@ -14,5 +14,7 @@ android {
 
 dependencies {
     implementation project(':capacitor-android')
+    // Capacitor 6 uses AndroidX ActivityResult in @ActivityCallback signatures.
+    implementation 'androidx.activity:activity:1.8.0'
     testImplementation 'junit:junit:4.13.2'
 }

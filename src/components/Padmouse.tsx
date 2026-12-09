@@ -1,20 +1,20 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { PointerEvent } from 'react';
 
 import { useFeedback, useRemote } from '../hooks/RemoteContext';
 import { cx } from '../lib/cx';
 import { Icon } from './Icon';
 
-const DOT_SPACING = 18;
-const BASE_RADIUS = 1.6;
-const MAX_RADIUS = 5.2;
-const EFFECT_RADIUS = 64;
+const DOT_SPACING = 12;
+const BASE_RADIUS = 1.05;
+const MAX_RADIUS = 3.3;
+const EFFECT_RADIUS = 42;
 const BASE_COLOR = { r: 156, g: 163, b: 175, a: 0.3 };
-const ACTIVE_COLOR = { r: 168, g: 85, b: 247, a: 1.0 };
+const ACTIVE_COLOR = { r: 249, g: 115, b: 22, a: 0.95 };
 const SENSITIVITY = 1.6;
 const TAP_MAX_MS = 220;
 const TAP_MAX_DISTANCE = 6;
-const POINTER_FADE_MS = 1100;
+const TRAIL_LIFETIME_MS = 680;
 const POINTER_FALLBACK = 'The current TV connection does not support mouse-pointer movement or trackpad clicks. Use the on-screen D-pad and OK button to navigate the TV instead.';
 
 interface Dot {
@@ -28,7 +28,7 @@ function FeedbackPill() {
   return (
     <div
       className={cx(
-        'pointer-events-none absolute right-3 top-3 rounded-full bg-light-primary px-gutter-sm py-gutter-xs text-light-on-primary transition-opacity duration-300 dark:bg-dark-primary dark:text-dark-on-primary',
+        'pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-light-primary px-gutter-sm py-gutter-xs text-light-on-primary transition-opacity duration-300 dark:bg-dark-primary dark:text-dark-on-primary',
         visible ? 'opacity-100' : 'opacity-0',
       )}
     >
@@ -40,11 +40,66 @@ function FeedbackPill() {
 export function Padmouse() {
   const remote = useRemote();
   const pointerSupported = remote.capabilities.pointer;
+  const [motionMode, setMotionMode] = useState(false);
   const surfaceRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const pointer = useRef({ x: -999, y: -999, active: false });
-  const fadeTimer = useRef<number>();
+  const trail = useRef<Array<{ x: number; y: number; time: number }>>([]);
   const gesture = useRef({ down: false, lastX: 0, lastY: 0, startX: 0, startY: 0, startT: 0, moved: 0 });
+
+  // Gyroscope rates are integrated into relative mouse deltas. The toggle is opt-in so
+  // the phone never moves the TV pointer unexpectedly while the user is using touch.
+  useEffect(() => {
+    if (!motionMode || !pointerSupported) return;
+    let lastTimestamp = 0;
+    const onMotion = (event: DeviceMotionEvent) => {
+      const rate = event.rotationRate;
+      if (!rate) return;
+      const timestamp = event.timeStamp || performance.now();
+      const elapsed = lastTimestamp ? Math.min((timestamp - lastTimestamp) / 1000, 0.05) : 0;
+      lastTimestamp = timestamp;
+      if (elapsed <= 0) return;
+
+      // In portrait, gamma is the left/right yaw and beta is the up/down pitch.
+      // Ignore tiny sensor noise and cap each update to avoid sudden pointer jumps.
+      const rawX = rate.gamma ?? 0;
+      const rawY = rate.beta ?? 0;
+      const dx = Math.abs(rawX) < 1.2 ? 0 : Math.max(-28, Math.min(28, -rawX * elapsed * 8));
+      const dy = Math.abs(rawY) < 1.2 ? 0 : Math.max(-28, Math.min(28, rawY * elapsed * 8));
+      if (dx || dy) remote.move(dx, dy);
+    };
+    window.addEventListener('devicemotion', onMotion);
+    return () => window.removeEventListener('devicemotion', onMotion);
+  }, [motionMode, pointerSupported, remote]);
+
+  const toggleMotionMode = async () => {
+    if (motionMode) {
+      setMotionMode(false);
+      return;
+    }
+    if (!pointerSupported) {
+      remote.unsupported('Motion mouse unavailable', POINTER_FALLBACK);
+      return;
+    }
+    const motionConstructor = (window as Window & {
+      DeviceMotionEvent?: typeof DeviceMotionEvent & { requestPermission?: () => Promise<'granted' | 'denied'> };
+    }).DeviceMotionEvent;
+    if (!motionConstructor) {
+      remote.unsupported('Motion sensors unavailable', 'This phone or WebView does not expose gyroscope motion events. Use the touch trackpad instead.');
+      return;
+    }
+    try {
+      if (motionConstructor.requestPermission) {
+        const permission = await motionConstructor.requestPermission();
+        if (permission !== 'granted') {
+          remote.unsupported('Motion permission denied', 'Allow motion sensor access in the system prompt, then enable Motion mouse again.');
+          return;
+        }
+      }
+      setMotionMode(true);
+    } catch {
+      remote.unsupported('Motion mouse unavailable', 'The phone did not allow access to its motion sensors. Use the touch trackpad instead.');
+    }
+  };
 
   useEffect(() => {
     const surface = surfaceRef.current;
@@ -85,17 +140,21 @@ export function Padmouse() {
 
     const render = () => {
       ctx.clearRect(0, 0, width, height);
-      const p = pointer.current;
+      const now = performance.now();
+      const activeTrail = trail.current.filter((point) => now - point.time < TRAIL_LIFETIME_MS);
+      trail.current = activeTrail;
       for (const dot of dots) {
         let target = 0;
-        if (p.active) {
-          const dist = Math.hypot(dot.x - p.x, dot.y - p.y);
+        for (const point of activeTrail) {
+          const age = now - point.time;
+          const dist = Math.hypot(dot.x - point.x, dot.y - point.y);
           if (dist < EFFECT_RADIUS) {
-            const t = 1 - dist / EFFECT_RADIUS;
-            target = t * t;
+            const spatial = 1 - dist / EFFECT_RADIUS;
+            const temporal = 1 - age / TRAIL_LIFETIME_MS;
+            target = Math.max(target, spatial * spatial * temporal * temporal);
           }
         }
-        dot.intensity += (target - dot.intensity) * 0.22;
+        dot.intensity += (target - dot.intensity) * 0.24;
         const k = dot.intensity;
         const radius = BASE_RADIUS + (MAX_RADIUS - BASE_RADIUS) * k;
         const r = Math.round(BASE_COLOR.r + (ACTIVE_COLOR.r - BASE_COLOR.r) * k);
@@ -117,21 +176,21 @@ export function Padmouse() {
 
     return () => {
       cancelAnimationFrame(raf);
-      window.clearTimeout(fadeTimer.current);
       observer.disconnect();
     };
   }, []);
 
-  const keepPointerVisible = () => {
-    window.clearTimeout(fadeTimer.current);
-    pointer.current.active = true;
-  };
-
   const track = (e: PointerEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    pointer.current.x = e.clientX - rect.left;
-    pointer.current.y = e.clientY - rect.top;
-    keepPointerVisible();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const now = performance.now();
+    const points = trail.current;
+    const previous = points[points.length - 1];
+    if (!previous || Math.hypot(x - previous.x, y - previous.y) >= 2.5) {
+      points.push({ x, y, time: now });
+      if (points.length > 180) points.splice(0, points.length - 180);
+    }
   };
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
@@ -162,7 +221,7 @@ export function Padmouse() {
     if (dx || dy) remote.move(dx * SENSITIVITY, dy * SENSITIVITY);
   };
 
-  const endGesture = (e: PointerEvent<HTMLDivElement>, cancelled: boolean) => {
+  const endGesture = (cancelled: boolean) => {
     if (!pointerSupported) return;
     const g = gesture.current;
     if (g.down && !cancelled) {
@@ -170,37 +229,42 @@ export function Padmouse() {
       if (isTap) remote.click('left');
     }
     g.down = false;
-    if (cancelled) pointer.current.active = false;
-    if (e.pointerType === 'mouse') keepPointerVisible();
-  };
 
-  const onPointerLeave = () => {
-    window.clearTimeout(fadeTimer.current);
-    fadeTimer.current = window.setTimeout(() => {
-      pointer.current.active = false;
-    }, POINTER_FADE_MS);
   };
 
   return (
     <section
       aria-label="Trackpad"
-      className={cx('relative flex h-full min-h-0 w-full flex-col overflow-hidden rounded-lg border border-light-outline-variant bg-light-surface-container-low dark:border-dark-outline-variant dark:bg-dark-surface-container-low', !pointerSupported && 'opacity-50')}
+      className={cx('relative flex w-full flex-col overflow-hidden rounded-lg border border-light-outline-variant bg-light-surface-container-low dark:border-dark-outline-variant dark:bg-dark-surface-container-low', !pointerSupported && 'opacity-50')}
     >
       <div
         ref={surfaceRef}
-        className="relative min-h-0 flex-1 cursor-crosshair touch-none overflow-hidden"
+        className="relative aspect-video w-full flex-none cursor-crosshair touch-none overflow-hidden"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        onPointerUp={(e) => endGesture(e, false)}
-        onPointerCancel={(e) => endGesture(e, true)}
-        onPointerLeave={onPointerLeave}
+        onPointerUp={() => endGesture(false)}
+        onPointerCancel={() => endGesture(true)}
       >
         <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
         <div className="pointer-events-none absolute left-3 top-2 flex items-center gap-gutter-xs rounded-full border border-light-outline-variant bg-light-surface-container px-gutter-sm py-gutter-xs opacity-85 dark:border-dark-outline-variant dark:bg-dark-surface-container">
           <Icon name="touch_app" size={14} className="text-light-primary dark:text-dark-primary" />
-          <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Padmouse</span>
+          <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Trackpad · 16:9</span>
         </div>
         <FeedbackPill />
+        <button
+          type="button"
+          aria-pressed={motionMode}
+          onClick={() => { void toggleMotionMode(); }}
+          className={cx(
+            'absolute right-3 top-2 z-10 inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 py-1 font-label text-label-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent',
+            motionMode
+              ? 'border-light-primary bg-light-primary text-light-on-primary dark:border-dark-primary dark:bg-dark-primary dark:text-dark-on-primary'
+              : 'border-light-outline-variant bg-light-surface-container text-light-on-surface-variant dark:border-dark-outline-variant dark:bg-dark-surface-container dark:text-dark-on-surface-variant',
+          )}
+        >
+          <Icon name="screen_rotation" size={15} />
+          {motionMode ? 'Motion mouse on' : 'Motion mouse'}
+        </button>
       </div>
 
       <div className="grid shrink-0 grid-cols-2 divide-x divide-light-outline-variant border-t border-light-outline-variant dark:divide-dark-outline-variant dark:border-dark-outline-variant">

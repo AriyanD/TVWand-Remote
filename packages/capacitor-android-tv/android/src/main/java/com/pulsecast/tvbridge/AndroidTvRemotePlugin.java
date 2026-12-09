@@ -433,6 +433,7 @@ public class AndroidTvRemotePlugin extends Plugin {
         ioExecutor.execute(() -> {
             try {
                 closeRemoteSession();
+                RemoteConnectionService.stop(getContext());
                 KeyStore store = identity().loadOrCreate();
                 X509Certificate pinned = identity().serverCertificate(store, target);
                 if (pinned == null) throw new IllegalStateException("This TV has not been paired with PulseCast yet. Pair it first.");
@@ -502,6 +503,7 @@ public class AndroidTvRemotePlugin extends Plugin {
                 result.put("voice", (negotiated & 8) != 0);
                 result.put("input", (negotiated & 2) != 0);
                 result.put("paste", false);
+                RemoteConnectionService.start(getContext(), true);
                 call.resolve(result);
             } catch (Exception exception) {
                 closeRemoteSession();
@@ -514,6 +516,7 @@ public class AndroidTvRemotePlugin extends Plugin {
     public void disconnect(PluginCall call) {
         ioExecutor.execute(() -> {
             closeRemoteSession();
+            RemoteConnectionService.stop(getContext());
             call.resolve();
         });
     }
@@ -986,14 +989,17 @@ public class AndroidTvRemotePlugin extends Plugin {
         return message == null || message.trim().isEmpty() ? exception.getClass().getSimpleName() : message;
     }
 
+    // Keep active sockets while the foreground service owns the connection; otherwise release plugin resources.
     @Override
     protected void handleOnDestroy() {
-        closeRemoteSession();
-        for (PairingState state : pairingSessions.values()) {
-            try { state.socket.close(); } catch (Exception ignored) { }
+        if (!RemoteConnectionService.isKeepingConnection()) {
+            closeRemoteSession();
+            for (PairingState state : pairingSessions.values()) {
+                try { state.socket.close(); } catch (Exception ignored) { }
+            }
+            pairingSessions.clear();
+            ioExecutor.shutdownNow();
         }
-        pairingSessions.clear();
-        ioExecutor.shutdownNow();
         super.handleOnDestroy();
     }
 }
