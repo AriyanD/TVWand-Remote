@@ -7,7 +7,7 @@ import type { RemoteAction, RemoteClient } from '../lib/remote';
 
 const capabilities = {
   dpad: true, volume: true, channel: true, media: true, pointer: true,
-  text: true, power: true, voice: false, input: true, paste: false,
+  text: true, power: true, voice: false, input: false, paste: false,
 };
 
 /** The native plugin retries a dropped link for ~35 s, so give the first attempt room to finish too. */
