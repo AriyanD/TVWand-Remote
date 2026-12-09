@@ -29,7 +29,7 @@ public final class RemoteConnectionService extends Service {
             NotificationChannel channel = new NotificationChannel(
                 CHANNEL_ID, "TV connection", NotificationManager.IMPORTANCE_LOW);
             channel.setDescription("Keeps the active TV remote connection available while PulseCast is in the background.");
-            NotificationManager manager = getSystemService(NotificationManager.class);
+            NotificationManager manager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
             if (manager != null) manager.createNotificationChannel(channel);
         }
     }
