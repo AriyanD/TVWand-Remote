@@ -9,7 +9,7 @@ export function TopDock() {
   return (
     <nav
       aria-label="TV quick controls"
-      className="grid grid-cols-5 items-center gap-1 rounded-lg border border-light-outline-variant bg-light-surface-container p-gutter-sm dark:border-dark-outline-variant dark:bg-dark-surface-container"
+      className={`grid ${remote.capabilities.voice ? "grid-cols-5" : "grid-cols-4"} items-center gap-1 rounded-lg border border-light-outline-variant bg-light-surface-container p-gutter-sm dark:border-dark-outline-variant dark:bg-dark-surface-container`}
     >
       <IconButton icon="arrow_back" label="Back" capability="dpad" onPress={() => remote.action('back')} className="h-10 w-full" />
       <IconButton icon="home" label="Home" capability="dpad" onPress={() => remote.action('home')} className="h-10 w-full" />
@@ -32,11 +32,7 @@ export function TopDock() {
         >
           <Icon name="mic" size={20} />
         </button>
-      ) : (
-        <div className="flex h-10 w-full items-center justify-center rounded-md border border-light-outline-variant bg-light-surface-container-high text-light-on-surface-variant opacity-35 dark:border-dark-outline-variant dark:bg-dark-surface-container-high dark:text-dark-on-surface-variant" aria-label="Voice unavailable on this connection" title="Voice requires Android TV Remote v2">
-          <Icon name="mic-off" size={20} />
-        </div>
-      )}
+      ) : null}
     </nav>
   );
 }
