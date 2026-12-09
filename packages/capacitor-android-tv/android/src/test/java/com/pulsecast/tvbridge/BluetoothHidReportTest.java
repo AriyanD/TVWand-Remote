@@ -64,6 +64,20 @@ public class BluetoothHidReportTest {
     }
 
     @Test
+    public void consumerControlsUseUsageTypeAppropriateReports() {
+        assertEquals(5, BluetoothHidPlugin.consumerReportId(0x00E2));
+        assertEquals(5, BluetoothHidPlugin.consumerReportId(0x00E9));
+        assertEquals(5, BluetoothHidPlugin.consumerReportId(0x009C));
+        assertEquals(5, BluetoothHidPlugin.consumerReportId(0x00CD));
+        assertEquals(5, BluetoothHidPlugin.consumerReportId(0x0040));
+        assertEquals(2, BluetoothHidPlugin.consumerReportId(0x0223));
+        assertEquals(2, BluetoothHidPlugin.consumerReportId(0x0224));
+        assertEquals(2, BluetoothHidPlugin.consumerReportId(0x0225));
+        assertEquals(0, BluetoothHidPlugin.consumerReportId(0x01A2));
+        assertEquals(-1, BluetoothHidPlugin.consumerButtonBit(0x0224));
+    }
+
+    @Test
     public void navigationUsesStandardKeyboardUsageIds() {
         assertEquals(0x52, BluetoothHidPlugin.keyboardUsage("up"));
         assertEquals(0x51, BluetoothHidPlugin.keyboardUsage("down"));
