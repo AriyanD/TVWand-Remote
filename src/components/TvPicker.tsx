@@ -9,7 +9,6 @@ interface TvPickerProps {
   open: boolean;
   snapshot: ConnectionSnapshot;
   onClose: () => void;
-  onDemo: () => void;
   onDisconnect: () => void;
 }
 
@@ -23,7 +22,7 @@ const protocols: Array<{ id: TvProtocol; name: string }> = [
 
 interface PairingState { device: TvDevice; sessionId: string; }
 
-export function TvPicker({ open, snapshot, onClose, onDemo, onDisconnect }: TvPickerProps) {
+export function TvPicker({ open, snapshot, onClose, onDisconnect }: TvPickerProps) {
   const [devices, setDevices] = useState<TvDevice[]>([]);
   const [transport, setTransport] = useState<TvTransport>(Capacitor.getPlatform() === 'android' ? 'bluetooth' : 'wifi');
   const [busy, setBusy] = useState(false);
@@ -47,8 +46,18 @@ export function TvPicker({ open, snapshot, onClose, onDemo, onDisconnect }: TvPi
   };
 
   useEffect(() => {
-    if (open) void refresh();
-    else {
+    if (open) {
+      if (transport === 'bluetooth' && Capacitor.getPlatform() === 'android') {
+        setBusy(true);
+        setError('');
+        void BluetoothHidRemote.start({ discoverable: false })
+          .then(() => refresh())
+          .catch((reason) => setError(reason instanceof Error ? reason.message : 'Bluetooth could not be enabled.'))
+          .finally(() => setBusy(false));
+      } else {
+        void refresh();
+      }
+    } else {
       if (pairing) void connectionManager.cancelPairing(pairing.device, pairing.sessionId);
       setPairing(null);
       setPin('');
@@ -190,28 +199,13 @@ export function TvPicker({ open, snapshot, onClose, onDemo, onDisconnect }: TvPi
             <section className="flex flex-col gap-2 rounded-xl border border-light-primary/40 bg-light-surface-container p-3 dark:border-dark-primary/40 dark:bg-dark-surface-container">
               <div>
                 <h3 className="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Bluetooth HID (priority connection)</h3>
-                <p className="mt-1 text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Make this phone discoverable as a Bluetooth keyboard/mouse remote. Then open Bluetooth settings on your TV and pair with this phone. If you updated PulseCast and the cursor still does not respond, remove the phone from the TV Bluetooth list and remove the TV from Android paired devices, then pair again (the TV may cache the old HID mouse descriptor).</p>
+                <p className="mt-1 text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Use this phone as a standard Bluetooth keyboard and mouse for a Smart TV or computer. For first-time pairing, make the phone discoverable and select it from the host device's Bluetooth settings. If you updated PulseCast and the cursor still does not respond, remove the phone from the TV Bluetooth list and remove the TV from Android paired devices, then pair again (the TV may cache the old HID mouse descriptor).</p>
               </div>
               <button type="button" disabled={busy} onClick={() => void startBluetooth()} className="rounded-lg bg-light-primary px-4 py-3 font-label text-label-md text-light-on-primary disabled:opacity-50 dark:bg-dark-primary dark:text-dark-on-primary">{busy ? 'Please wait…' : 'Enable Bluetooth remote mode'}</button>
               <button type="button" disabled={busy} onClick={() => void refresh()} className="rounded-lg border border-light-outline-variant px-4 py-2 font-label text-label-sm text-light-on-surface disabled:opacity-50 dark:border-dark-outline-variant dark:text-dark-on-surface">Refresh paired Bluetooth devices</button>
               {bluetoothMessage && <p role="status" className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{bluetoothMessage}</p>}
             </section>
           )}
-          <div className="flex items-center justify-between">
-            <h3 className="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">{transport === 'bluetooth' ? 'Paired Bluetooth TVs' : 'Nearby Wi-Fi TVs'}</h3>
-            <button type="button" disabled={busy} onClick={() => void refresh()} className="rounded-md border border-light-outline-variant px-3 py-2 text-label-sm text-light-primary disabled:opacity-50 dark:border-dark-outline-variant dark:text-dark-primary">{busy ? 'Searching…' : 'Scan again'}</button>
-          </div>
-          {devices.length ? devices.map((device) => (
-            <button key={device.id} type="button" disabled={busy} onClick={() => void connect(device)} className="rounded-lg border border-light-outline-variant p-3 text-left hover:bg-light-surface-container dark:border-dark-outline-variant dark:hover:bg-dark-surface-container">
-              <span className="block font-label text-label-md text-light-on-surface dark:text-dark-on-surface">{device.name}</span>
-              <span className="block text-body-sm text-light-on-surface-variant">{device.protocol} · {device.transport}</span>
-            </button>
-          )) : (
-            <p className="rounded-lg bg-light-surface-container p-3 text-body-sm text-light-on-surface-variant dark:bg-dark-surface-container">
-              {busy ? (transport === 'bluetooth' ? 'Loading paired Bluetooth devices…' : 'Searching for TVs on your network…') : transport === 'bluetooth' ? 'No paired Bluetooth devices found. Pair your phone from the TV Bluetooth settings, then refresh this list.' : drivers.some((driver) => driver.transports.includes('wifi')) ? 'No compatible TV was found on this Wi-Fi network. Make sure the TV and phone are on the same network.' : 'Wi-Fi discovery is not available in this build yet.'}
-            </p>
-          )}
-
           {snapshot.savedDevices.some((device) => device.transport === transport) && (
             <>
               <h3 className="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Saved TVs</h3>
@@ -226,6 +220,23 @@ export function TvPicker({ open, snapshot, onClose, onDemo, onDisconnect }: TvPi
               ))}
             </>
           )}
+
+          <div className="flex items-center justify-between">
+            <h3 className="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">{transport === 'bluetooth' ? 'Paired Bluetooth' : 'Nearby Wi-Fi TVs'}</h3>
+            <button type="button" disabled={busy} onClick={() => void refresh()} className="rounded-md border border-light-outline-variant px-3 py-2 text-label-sm text-light-primary disabled:opacity-50 dark:border-dark-outline-variant dark:text-dark-primary">{busy ? 'Searching…' : 'Scan again'}</button>
+          </div>
+          {devices.length ? devices.map((device) => (
+            <button key={device.id} type="button" disabled={busy} onClick={() => void connect(device)} className="rounded-lg border border-light-outline-variant p-3 text-left hover:bg-light-surface-container dark:border-dark-outline-variant dark:hover:bg-dark-surface-container">
+              <span className="block font-label text-label-md text-light-on-surface dark:text-dark-on-surface">{device.name}</span>
+              <span className="block text-body-sm text-light-on-surface-variant">{device.protocol} · {device.transport}</span>
+            </button>
+          )) : (
+            <p className="rounded-lg bg-light-surface-container p-3 text-body-sm text-light-on-surface-variant dark:bg-dark-surface-container">
+              {busy ? (transport === 'bluetooth' ? 'Loading paired Bluetooth devices…' : 'Searching for TVs on your network…') : transport === 'bluetooth' ? 'No paired Bluetooth devices found. Pair your phone from the TV Bluetooth settings, then refresh this list.' : drivers.some((driver) => driver.transports.includes('wifi')) ? 'No compatible TV was found on this Wi-Fi network. Make sure the TV and phone are on the same network.' : 'Wi-Fi discovery is not available in this build yet.'}
+            </p>
+          )}
+
+
 
           {transport === 'wifi' && <div className="flex flex-col gap-2 border-t border-light-outline-variant pt-4 dark:border-dark-outline-variant">
             <h3 className="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Add TV manually</h3>
@@ -246,7 +257,6 @@ export function TvPicker({ open, snapshot, onClose, onDemo, onDisconnect }: TvPi
             </>
           )}
           {error && <p role="alert" className="rounded-md bg-light-error-container p-3 text-body-sm text-light-on-error-container dark:bg-dark-error-container dark:text-dark-on-error-container">{error}</p>}
-          <button type="button" onClick={onDemo} className="rounded-lg border border-light-outline-variant px-4 py-3 font-label text-label-md text-light-on-surface dark:border-dark-outline-variant dark:text-dark-on-surface">Continue in Demo mode</button>
         </div>
       </section>
     </div>
