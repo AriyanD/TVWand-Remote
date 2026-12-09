@@ -14,8 +14,8 @@ interface Actions {
   action: (action: RemoteAction) => void;
   key: (key: string, label?: string, modifiers?: KeyModifiers) => void;
   click: (button: 'left' | 'right') => void;
-  startVoice: () => void;
-  stopVoice: () => void;
+  startVoice: () => Promise<void>;
+  stopVoice: () => Promise<void>;
   move: (dx: number, dy: number) => void;
   sendText: (text: string) => Promise<void>;
 }
