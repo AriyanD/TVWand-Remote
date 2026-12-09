@@ -28,7 +28,7 @@ function FeedbackPill() {
   return (
     <div
       className={cx(
-        'pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-light-primary px-gutter-sm py-gutter-xs text-light-on-primary transition-opacity duration-300 dark:bg-dark-primary dark:text-dark-on-primary',
+        'pointer-events-none absolute bottom-11 left-1/2 -translate-x-1/2 rounded-full bg-light-primary px-gutter-sm py-gutter-xs text-light-on-primary transition-opacity duration-300 dark:bg-dark-primary dark:text-dark-on-primary',
         visible ? 'opacity-100' : 'opacity-0',
       )}
     >
@@ -73,10 +73,10 @@ export function Padmouse() {
       // Filter sensor jitter, apply a small dead zone, and cap per-event movement.
       if (Math.abs(deltaX) < 0.12) deltaX = 0;
       if (Math.abs(deltaY) < 0.12) deltaY = 0;
-      smoothX = smoothX * 0.32 + deltaX * 0.68;
-      smoothY = smoothY * 0.32 + deltaY * 0.68;
-      const dx = Math.max(-22, Math.min(22, smoothX * 2.8));
-      const dy = Math.max(-22, Math.min(22, smoothY * 2.8));
+      smoothX = smoothX * 0.25 + deltaX * 0.75;
+      smoothY = smoothY * 0.25 + deltaY * 0.75;
+      const dx = Math.max(-26, Math.min(26, smoothX * 5.2));
+      const dy = Math.max(-22, Math.min(22, smoothY * 5.2));
       if (Math.abs(dx) > 0.18 || Math.abs(dy) > 0.18) remote.move(dx, dy);
     };
     window.addEventListener('deviceorientation', onOrientation);
