@@ -502,6 +502,7 @@ public class AndroidTvRemotePlugin extends Plugin {
                 result.put("voice", (negotiated & 8) != 0);
                 result.put("input", (negotiated & 2) != 0);
                 result.put("paste", false);
+                RemoteConnectionService.start(getContext());
                 call.resolve(result);
             } catch (Exception exception) {
                 closeRemoteSession();
@@ -514,6 +515,7 @@ public class AndroidTvRemotePlugin extends Plugin {
     public void disconnect(PluginCall call) {
         ioExecutor.execute(() -> {
             closeRemoteSession();
+            RemoteConnectionService.stop(getContext());
             call.resolve();
         });
     }
@@ -986,14 +988,6 @@ public class AndroidTvRemotePlugin extends Plugin {
         return message == null || message.trim().isEmpty() ? exception.getClass().getSimpleName() : message;
     }
 
-    @Override
-    protected void handleOnDestroy() {
-        closeRemoteSession();
-        for (PairingState state : pairingSessions.values()) {
-            try { state.socket.close(); } catch (Exception ignored) { }
-        }
-        pairingSessions.clear();
-        ioExecutor.shutdownNow();
-        super.handleOnDestroy();
-    }
+    // The foreground connection service owns the lifetime of an active remote session.
+    // Do not close sockets merely because the Activity/WebView is backgrounded or recreated.
 }
