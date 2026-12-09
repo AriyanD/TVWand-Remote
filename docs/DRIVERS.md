@@ -5,7 +5,7 @@ PulseCast keeps UI controls transport-agnostic. Protocol-specific code lives in 
 ## Current implementation status
 
 - [x] Typed driver contract, device model and capability-aware remote client
-- [x] Connection manager, saved-device metadata and explicit Demo mode
+- [x] Connection manager and saved-device metadata
 - [x] TV picker UI with separate Bluetooth and Wi-Fi connection journeys, transport-filtered discovery, saved devices, Wi-Fi manual IP entry and driver-aware errors
 - [x] Android native NSD/mDNS discovery for `_androidtvremote2._tcp.`
 - [x] Android TV Remote v2 pairing on TCP 6467, persistent client identity, pinned TV certificate and TLS control channel on TCP 6466
@@ -22,7 +22,7 @@ PulseCast keeps UI controls transport-agnostic. Protocol-specific code lives in 
 - [ ] Roku physical-device validation and per-model capability verification
 - [ ] Fire TV ADB transport and iOS Wi-Fi drivers
 
-**Important:** Bluetooth HID requires Android 9+ and a phone whose Bluetooth stack exposes the HID Device profile. The phone must be made discoverable, and pairing is initiated from the TV's Bluetooth settings. Android 12+ also requires the Nearby Devices runtime permission. The app cannot silently pair with a TV or guarantee every TV accepts a generic HID keyboard. Bluetooth keyboard text entry currently uses a US keyboard layout; unsupported characters are rejected rather than silently corrupted. Mouse movement uses relative HID reports and supports left/right clicks. Voice sends the standard Consumer Control Voice Command usage to request the TV's own voice-assistant UI; generic Bluetooth HID does not carry microphone audio from the phone. Channel, input, power and voice actions depend on the TV firmware recognizing their standard HID usages. The current Bluetooth implementation has not yet been validated on physical hardware.
+**Important:** Bluetooth HID requires Android 9+ and a phone whose Bluetooth stack exposes the HID Device profile. The phone must be made discoverable, and pairing is initiated from the TV's Bluetooth settings. Android 12+ also requires the Nearby Devices runtime permission. The app cannot silently pair with a TV or guarantee every TV accepts a generic HID keyboard. Bluetooth keyboard text entry currently uses a US keyboard layout; unsupported characters are rejected rather than silently corrupted. Mouse movement uses relative HID reports and supports left/right clicks. Left click is the primary select/activate action for TV pointer interfaces; right click is retained for computer hosts and may be ignored by some TV firmware. The same Bluetooth HID profile is usable by a computer as a standard keyboard/mouse, so no separate computer transport is required. Voice sends the standard Consumer Control Voice Command usage to request the TV's own voice-assistant UI; generic Bluetooth HID does not carry microphone audio from the phone. Channel, input, power and voice actions depend on the TV firmware recognizing their standard HID usages. The current Bluetooth implementation has not yet been validated on physical hardware.
 
 The Android TV Remote v2 code path compiles, but has not yet been verified against a physical TV. A successful CI build is not hardware validation. The Android TV Remote v2 driver advertises voice only when the TV negotiates the voice feature; hold the microphone button to stream phone microphone audio. Android microphone permission is requested on first use. Pointer remains unavailable. The current UI dims those controls and explains the supported alternative when tapped. Roku ECP discovery and basic key/text transport are implemented on Android, but still need physical-device validation; Roku pointer and voice capabilities are not advertised.
 
@@ -40,11 +40,11 @@ The local plugin is installed from `packages/capacitor-android-tv` and is auto-r
 
 ## Bluetooth HID troubleshooting
 
-- **Bluetooth mouse compatibility:** the HID descriptor uses the standard three-byte relative mouse report (buttons, X, Y), without a wheel field or extended buttons, to match the boot-mouse layout accepted by more TV HID hosts. The UI does not expose a generic Bluetooth *Input/Source* command because `0x01A2` is *AL Select Task Application*, not TV input selection; sending it can launch or switch applications instead.
+- **Bluetooth mouse compatibility:** the HID descriptor uses the standard three-byte relative mouse report (buttons, X, Y), without a wheel field or extended buttons, to match the boot-mouse layout accepted by more TV HID hosts. The UI does not expose a generic Bluetooth *Input/Source* command because `0x01A2` is *AL Select Task Application*, not TV input selection. Back, Home, Forward and Menu use Consumer Page `AC Back` (`0x0224`), `AC Home` (`0x0223`), `AC Forward` (`0x0225`) and `Menu` (`0x0040`) rather than unrelated keyboard-page usages.
 - **Re-pair after updating the app.** The TV caches the HID report descriptor at pairing time. If the pairing predates a descriptor change (for example the mouse or system-control report), the TV keeps using the old one and ignores those reports. Remove the phone from the TV's Bluetooth list *and* the TV from Android's paired devices, then pair again.
 - `adb logcat -s PulseCastHID` shows the HID state machine: connection states, `SET_PROTOCOL` (boot vs report mode), `GET_REPORT` / `SET_REPORT` requests from the TV, and reconnect attempts.
 - The plugin keeps retrying a dropped link (1.5 s, 3 s, 6 s, 10 s, 15 s) until the user disconnects or the TV removes the pairing. The UI shows "reconnecting" during that time instead of a stale "connected".
-- Saved Bluetooth TVs reconnect without pressing *Enable Bluetooth remote mode* again; that button is only needed to make the phone discoverable for the first pairing.
+- The app requests Android's system Bluetooth-enable prompt when Bluetooth is off, then automatically reconnects to the most recently used saved Bluetooth host. For first-time pairing, use *Enable Bluetooth remote mode* to make the phone discoverable.
 
 ## Security and platform rules
 
