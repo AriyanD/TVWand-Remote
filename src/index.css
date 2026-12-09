@@ -39,11 +39,13 @@ button {
 }
 
 .remote-screen {
-  gap: 8px;
+  gap: 6px;
 }
 
 .trackpad-frame {
   flex: none;
+  width: 100%;
+  aspect-ratio: 16 / 9;
 }
 
 .remote-keyboard {
@@ -51,91 +53,39 @@ button {
 }
 
 .remote-keyboard-key {
-  height: 40px;
+  height: clamp(30px, calc((100vw - 90px) / 10), 38px);
   min-height: 0;
+  aspect-ratio: 1 / 1;
 }
 
 .keyboard-paste-field {
-  height: 48px;
-  min-height: 48px;
+  height: 40px;
+  min-height: 40px;
   line-height: 16px;
 }
 
-@media (max-height: 760px) {
-  .remote-screen {
-    gap: 6px;
-  }
-
-  .remote-keyboard {
-    gap: 3px;
-    padding: 4px;
-  }
-
-  .remote-keyboard-key {
-    height: 34px;
-  }
-
-  .keyboard-paste-field {
-    height: 40px;
-    min-height: 40px;
-    padding-top: 4px;
-    padding-bottom: 4px;
-  }
-}
-
-@media (max-height: 680px) {
-  .remote-screen {
-    gap: 4px;
-    padding-top: max(4px, env(safe-area-inset-top)) !important;
-    padding-bottom: max(4px, env(safe-area-inset-bottom)) !important;
-  }
-
-  .remote-keyboard {
-    gap: 2px;
-    padding: 3px;
-  }
-
-  .remote-keyboard-key {
-    height: 30px;
-  }
-
-  .keyboard-paste-field {
-    height: 34px;
-    min-height: 34px;
-    padding-top: 2px;
-    padding-bottom: 2px;
-  }
-}
-
 .remote-top-dock button {
-  height: 40px;
-}
-
-.remote-status-bar button {
-  width: 40px;
-  height: 40px;
-}
-
-.remote-media-controls button {
   height: 36px;
 }
 
-@media (max-height: 760px) {
-  .remote-top-dock button {
-    height: 34px;
-  }
-
-  .remote-status-bar button {
-    width: 34px;
-    height: 34px;
-  }
-
-  .remote-media-controls button {
-    height: 32px;
-  }
+.remote-status-bar button {
+  width: 36px;
+  height: 36px;
 }
 
-@media (max-height: 680px) {
+.remote-media-controls button {
+  height: 32px;
+}
+
+@media (max-height: 760px) {
+  .remote-screen {
+    gap: 4px;
+  }
+
+  .remote-top-dock {
+    padding: 4px;
+  }
+
   .remote-top-dock button {
     height: 30px;
   }
@@ -145,7 +95,64 @@ button {
     height: 30px;
   }
 
+  .remote-media-controls {
+    padding: 4px;
+  }
+
   .remote-media-controls button {
     height: 28px;
+  }
+
+  .remote-keyboard {
+    gap: 2px;
+    padding: 3px;
+  }
+
+  .remote-keyboard-key {
+    height: clamp(28px, calc((100vw - 112px) / 10), 32px);
+  }
+
+  .keyboard-paste-field {
+    height: 34px;
+    min-height: 34px;
+    padding-top: 3px;
+    padding-bottom: 3px;
+  }
+}
+
+@media (max-height: 680px) {
+  .remote-screen {
+    gap: 3px;
+    padding-top: max(4px, env(safe-area-inset-top)) !important;
+    padding-bottom: max(4px, env(safe-area-inset-bottom)) !important;
+  }
+
+  .remote-top-dock button {
+    height: 27px;
+  }
+
+  .remote-status-bar button {
+    width: 27px;
+    height: 27px;
+  }
+
+  .remote-media-controls button {
+    height: 25px;
+  }
+
+  .remote-keyboard {
+    gap: 1px;
+    padding: 2px;
+  }
+
+  .remote-keyboard-key {
+    height: 27px;
+  }
+
+  .keyboard-paste-field {
+    height: 30px;
+    min-height: 30px;
+    padding-top: 1px;
+    padding-bottom: 1px;
   }
 }
