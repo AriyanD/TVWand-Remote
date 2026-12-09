@@ -37,7 +37,7 @@ export function DonateDialog({ open, onClose }: DonateDialogProps) {
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-end justify-center bg-black/70 p-3 backdrop-blur-sm sm:items-center"
+      className="fixed inset-0 z-[60] flex items-start justify-center bg-black/70 p-0 backdrop-blur-sm"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
@@ -47,7 +47,7 @@ export function DonateDialog({ open, onClose }: DonateDialogProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="donate-title"
-        className="max-h-[88dvh] w-full max-w-[540px] overflow-y-auto rounded-2xl border border-light-outline-variant bg-light-surface shadow-2xl dark:border-dark-outline-variant dark:bg-dark-surface"
+        className="max-h-[100dvh] w-full max-w-[540px] overflow-y-auto rounded-b-2xl rounded-t-none border border-t-0 border-light-outline-variant bg-light-surface shadow-2xl dark:border-dark-outline-variant dark:bg-dark-surface"
       >
         <header className="sticky top-0 z-10 flex items-center justify-between border-b border-light-outline-variant bg-light-surface/95 p-4 backdrop-blur dark:border-dark-outline-variant dark:bg-dark-surface/95">
           <div className="flex items-center gap-2">
