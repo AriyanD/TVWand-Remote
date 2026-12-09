@@ -17,7 +17,6 @@ interface Actions {
   startVoice: () => void;
   stopVoice: () => void;
   move: (dx: number, dy: number) => void;
-  pasteClipboard: () => Promise<void>;
   sendText: (text: string) => Promise<void>;
 }
 
@@ -117,17 +116,6 @@ export function RemoteProvider({ client, children }: { client?: RemoteClient; ch
     },
     move: (dx, dy) => {
       if (supports('pointer')) activeClient.movePointer(dx, dy);
-    },
-    pasteClipboard: async () => {
-      if (!supports('paste') || !supports('text')) { setUnsupportedDialog({ title: 'Clipboard paste unavailable', message: capabilityFallback('paste') }); return; }
-      try {
-        const value = await navigator.clipboard.readText();
-        if (value) await activeClient.sendText(value);
-        show(value ? `Sent ${value.length} characters to TV` : 'Clipboard is empty');
-      } catch {
-        show('Clipboard unavailable');
-      }
-      tap();
     },
     sendText: async (value) => {
       if (!supports('text')) { setUnsupportedDialog({ title: 'Text input unavailable', message: capabilityFallback('text') }); throw new Error('Text input is not supported by this connection.'); }
