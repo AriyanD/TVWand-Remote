@@ -19,44 +19,44 @@ const BAND = HOLE + 2 * EDGE_R;
 const HALF_SEAM = SEAM / 2;
 
 const svgUrl = (w: number, h: number, d: string) =>
-  \`url("data:image/svg+xml,\${encodeURIComponent(\`<svg xmlns='http://www.w3.org/2000/svg' width='\${w}' height='\${h}'><path fill='#000' fill-rule='evenodd' d='\${d}'/></svg>\`)}")\`;
+  `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}'><path fill='#000' fill-rule='evenodd' d='${d}'/></svg>`)}")`;
 
 const NOTCH_TILE = svgUrl(
   HOLE,
   BAND,
-  \`M0 0H\${HOLE}V\${BAND}H0z\` +
-    \`M0 \${EDGE_R}H\${HOLE - 9}A9 9 0 0 1 \${HOLE} \${EDGE_R + 9}V\${BAND - EDGE_R - 9}A9 9 0 0 1 \${HOLE - 9} \${BAND - EDGE_R}H0z\` +
-    \`M0 0V\${EDGE_R}H\${EDGE_R}A\${EDGE_R} \${EDGE_R} 0 0 1 0 0z\` +
-    \`M0 \${BAND}V\${BAND - EDGE_R}H\${EDGE_R}A\${EDGE_R} \${EDGE_R} 0 0 0 0 \${BAND}z\`,
+  `M0 0H${HOLE}V${BAND}H0z` +
+    `M0 ${EDGE_R}H${HOLE - 9}A9 9 0 0 1 ${HOLE} ${EDGE_R + 9}V${BAND - EDGE_R - 9}A9 9 0 0 1 ${HOLE - 9} ${BAND - EDGE_R}H0z` +
+    `M0 0V${EDGE_R}H${EDGE_R}A${EDGE_R} ${EDGE_R} 0 0 1 0 0z` +
+    `M0 ${BAND}V${BAND - EDGE_R}H${EDGE_R}A${EDGE_R} ${EDGE_R} 0 0 0 0 ${BAND}z`,
 );
 
 const SEAM_H = 2 * SEAM_R + SEAM;
 const SEAM_TILE = svgUrl(
   SEAM_R,
   SEAM_H,
-  \`M0 0H\${SEAM_R}V\${SEAM_H}H0z\` +
-    \`M0 0V\${SEAM_R}H\${SEAM_R}A\${SEAM_R} \${SEAM_R} 0 0 1 0 0z\` +
-    \`M0 \${SEAM_H}V\${SEAM_H - SEAM_R}H\${SEAM_R}A\${SEAM_R} \${SEAM_R} 0 0 0 0 \${SEAM_H}z\`,
+  `M0 0H${SEAM_R}V${SEAM_H}H0z` +
+    `M0 0V${SEAM_R}H${SEAM_R}A${SEAM_R} ${SEAM_R} 0 0 1 0 0z` +
+    `M0 ${SEAM_H}V${SEAM_H - SEAM_R}H${SEAM_R}A${SEAM_R} ${SEAM_R} 0 0 0 0 ${SEAM_H}z`,
 );
 const SOLID = 'linear-gradient(#000,#000)';
 const maskLayers = {
   image: [NOTCH_TILE, SOLID, SOLID, SEAM_TILE, SOLID, SOLID, SOLID].join(','),
   size: [
-    \`\${HOLE}px \${BAND}px\`,
-    \`100% calc(50% - \${BAND / 2}px)\`,
-    \`100% calc(50% - \${BAND / 2}px)\`,
-    \`\${SEAM_R}px \${SEAM_H}px\`,
-    \`\${SEAM_R}px calc(50% - \${SEAM_H / 2}px)\`,
-    \`\${SEAM_R}px calc(50% - \${SEAM_H / 2}px)\`,
-    \`calc(100% - \${HOLE + SEAM_R}px) 100%\`,
+    `${HOLE}px ${BAND}px`,
+    `100% calc(50% - ${BAND / 2}px)`,
+    `100% calc(50% - ${BAND / 2}px)`,
+    `${SEAM_R}px ${SEAM_H}px`,
+    `${SEAM_R}px calc(50% - ${SEAM_H / 2}px)`,
+    `${SEAM_R}px calc(50% - ${SEAM_H / 2}px)`,
+    `calc(100% - ${HOLE + SEAM_R}px) 100%`,
   ].join(','),
   position: [
     '0 50%',
     '0 0',
     '0 100%',
-    \`\${HOLE}px 50%\`,
-    \`\${HOLE}px 0\`,
-    \`\${HOLE}px 100%\`,
+    `${HOLE}px 50%`,
+    `${HOLE}px 0`,
+    `${HOLE}px 100%`,
     '100% 0',
   ].join(','),
 };
@@ -74,11 +74,11 @@ const notchMask: CSSProperties = {
 
 const OUTLINE_W = HOLE + SEAM_R + 7;
 const OUTLINE_TOP =
-  \`M0.5 0A\${EDGE_R - 0.5} \${EDGE_R - 0.5} 0 0 0 \${EDGE_R} \${EDGE_R - 0.5}H\${HOLE - 9}A9.5 9.5 0 0 1 \${HOLE + 0.5} \${EDGE_R + 9}\` +
-  \`V\${BAND / 2 - HALF_SEAM - SEAM_R}A\${SEAM_R - 0.5} \${SEAM_R - 0.5} 0 0 0 \${HOLE + SEAM_R} \${BAND / 2 - HALF_SEAM - 0.5}H\${OUTLINE_W}\`;
+  `M0.5 0A${EDGE_R - 0.5} ${EDGE_R - 0.5} 0 0 0 ${EDGE_R} ${EDGE_R - 0.5}H${HOLE - 9}A9.5 9.5 0 0 1 ${HOLE + 0.5} ${EDGE_R + 9}` +
+  `V${BAND / 2 - HALF_SEAM - SEAM_R}A${SEAM_R - 0.5} ${SEAM_R - 0.5} 0 0 0 ${HOLE + SEAM_R} ${BAND / 2 - HALF_SEAM - 0.5}H${OUTLINE_W}`;
 const OUTLINE_BOTTOM =
-  \`M0.5 \${BAND}A\${EDGE_R - 0.5} \${EDGE_R - 0.5} 0 0 1 \${EDGE_R} \${BAND - EDGE_R + 0.5}H\${HOLE - 9}A9.5 9.5 0 0 0 \${HOLE + 0.5} \${BAND - EDGE_R - 9}\` +
-  \`V\${BAND / 2 + HALF_SEAM + SEAM_R}A\${SEAM_R - 0.5} \${SEAM_R - 0.5} 0 0 1 \${HOLE + SEAM_R} \${BAND / 2 + HALF_SEAM + 0.5}H\${OUTLINE_W}\`;
+  `M0.5 ${BAND}A${EDGE_R - 0.5} ${EDGE_R - 0.5} 0 0 1 ${EDGE_R} ${BAND - EDGE_R + 0.5}H${HOLE - 9}A9.5 9.5 0 0 0 ${HOLE + 0.5} ${BAND - EDGE_R - 9}` +
+  `V${BAND / 2 + HALF_SEAM + SEAM_R}A${SEAM_R - 0.5} ${SEAM_R - 0.5} 0 0 1 ${HOLE + SEAM_R} ${BAND / 2 + HALF_SEAM + 0.5}H${OUTLINE_W}`;
 
 const SIDE_BUTTON =
   '!h-full !w-full !rounded-md !border !border-light-outline-variant !bg-light-surface-container-high text-light-on-surface hover:!bg-light-surface-container-highest dark:!border-dark-outline-variant dark:!bg-dark-surface-container-high dark:text-dark-on-surface dark:hover:!bg-dark-surface-container-highest';
@@ -95,7 +95,7 @@ export function DPad() {
   } as CSSProperties;
 
   const cut = (side: 'left' | 'right'): CSSProperties => {
-    const mask = \`radial-gradient(circle at \${side === 'left' ? '100%' : '0%'} 50%, transparent calc(var(--d) / 2 + \${GAP}px), #000 calc(var(--d) / 2 + \${GAP + 0.75}px))\`;
+    const mask = `radial-gradient(circle at ${side === 'left' ? '100%' : '0%'} 50%, transparent calc(var(--d) / 2 + ${GAP}px), #000 calc(var(--d) / 2 + ${GAP + 0.75}px))`;
     return {
       maskImage: mask,
       WebkitMaskImage: mask,
@@ -123,9 +123,9 @@ export function DPad() {
           aria-hidden="true"
           width={OUTLINE_W}
           height={BAND}
-          viewBox={\`0 0 \${OUTLINE_W} \${BAND}\`}
+          viewBox={`0 0 ${OUTLINE_W} ${BAND}`}
           className={'pointer-events-none absolute z-10 fill-none stroke-current text-light-outline-variant dark:text-dark-outline-variant' + (remote.capabilities.volume ? '' : ' opacity-40 grayscale')}
-          style={{ left: 0, top: \`calc(50% - \${BAND / 2}px)\` }}
+          style={{ left: 0, top: `calc(50% - ${BAND / 2}px)` }}
         >
           <path d={OUTLINE_TOP} strokeWidth="1" />
           <path d={OUTLINE_BOTTOM} strokeWidth="1" />
