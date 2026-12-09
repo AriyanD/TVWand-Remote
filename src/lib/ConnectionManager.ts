@@ -1,5 +1,5 @@
 import type { RemoteClient } from './remote';
-import { mockRemoteClient } from './remote';
+import { NO_CAPABILITIES } from './remote';
 import type { TvDevice, TvDriver, TvProtocol, TvPairingSession, TvTransport } from '../drivers/types';
 
 export type ConnectionStatus = 'demo' | 'disconnected' | 'discovering' | 'connecting' | 'connected';
@@ -27,10 +27,19 @@ export class ConnectionManager {
   private drivers = new Map<TvProtocol, TvDriver>();
   private listeners = new Set<() => void>();
   private activeDriver: TvDriver | null = null;
-  private activeClient: RemoteClient = mockRemoteClient;
+  private activeClient: RemoteClient = {
+    capabilities: NO_CAPABILITIES,
+    sendAction: () => undefined,
+    sendKey: () => undefined,
+    sendText: () => undefined,
+    movePointer: () => undefined,
+    click: () => undefined,
+    startVoice: async () => undefined,
+    stopVoice: async () => undefined,
+  };
   private snapshot: ConnectionSnapshot = {
-    status: 'demo', device: null, savedDevices: this.readSavedDevices(),
-    message: 'Demo mode — no TV is connected',
+    status: 'disconnected', device: null, savedDevices: this.readSavedDevices(),
+    message: 'No device connected',
   };
   readonly remoteClient: RemoteClient;
 
@@ -141,7 +150,7 @@ export class ConnectionManager {
     // A discovery scan flips the status to 'discovering' even while a TV is connected, so key off the driver.
     if (!this.activeDriver) return;
     this.activeDriver = null;
-    this.activeClient = mockRemoteClient;
+    this.activeClient = { capabilities: NO_CAPABILITIES, sendAction: () => undefined, sendKey: () => undefined, sendText: () => undefined, movePointer: () => undefined, click: () => undefined, startVoice: async () => undefined, stopVoice: async () => undefined };
     this.publish({
       status: 'disconnected',
       device: null,
@@ -171,12 +180,6 @@ export class ConnectionManager {
     }
   }
 
-  enableDemoMode(): void {
-    void this.activeDriver?.disconnect?.();
-    this.activeDriver = null;
-    this.activeClient = mockRemoteClient;
-    this.publish({ status: 'demo', device: null, message: 'Demo mode — no TV is connected' });
-  }
 
   forget(id: string): void {
     const savedDevices = this.snapshot.savedDevices.filter((device) => device.id !== id);
