@@ -12,7 +12,6 @@ import android.os.IBinder;
 public final class RemoteConnectionService extends Service {
     private static final String CHANNEL_ID = "tv_connection";
     private static final int NOTIFICATION_ID = 0x5043;
-    private static final String ACTION_STOP = "com.pulsecast.tvbridge.STOP_CONNECTION_SERVICE";
 
     public static void start(Context context) {
         Intent intent = new Intent(context, RemoteConnectionService.class);
@@ -21,9 +20,7 @@ public final class RemoteConnectionService extends Service {
     }
 
     public static void stop(Context context) {
-        Intent intent = new Intent(context, RemoteConnectionService.class);
-        intent.setAction(ACTION_STOP);
-        context.startService(intent);
+        context.stopService(new Intent(context, RemoteConnectionService.class));
     }
 
     @Override public void onCreate() {
@@ -38,12 +35,6 @@ public final class RemoteConnectionService extends Service {
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent != null && ACTION_STOP.equals(intent.getAction())) {
-            stopForeground(true);
-            stopSelf(startId);
-            return START_NOT_STICKY;
-        }
-
         Notification notification;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             notification = new Notification.Builder(this, CHANNEL_ID)
@@ -63,6 +54,11 @@ public final class RemoteConnectionService extends Service {
         }
         startForeground(NOTIFICATION_ID, notification);
         return START_STICKY;
+    }
+
+    @Override public void onDestroy() {
+        stopForeground(true);
+        super.onDestroy();
     }
 
     @Override public IBinder onBind(Intent intent) { return null; }
