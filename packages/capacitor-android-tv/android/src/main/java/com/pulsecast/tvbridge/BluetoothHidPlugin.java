@@ -723,7 +723,7 @@ public class BluetoothHidPlugin extends Plugin {
     }
 
     static int consumerReportId(int usage) {
-        if (usage == 0x009A || (usage >= 0x0224 && usage <= 0x0225)) return REPORT_CONSUMER;
+        if (usage == 0x0223 || usage == 0x009A || (usage >= 0x0224 && usage <= 0x0225)) return REPORT_CONSUMER;
         return consumerButtonBit(usage) >= 0 ? REPORT_CONSUMER_BUTTONS : 0;
     }
 
@@ -784,7 +784,7 @@ public class BluetoothHidPlugin extends Plugin {
         if (action == null) return 0;
         switch (action) {
             case "back": return 0;            // Use keyboard Escape: more consistently interpreted as Back by Android TV hosts
-            case "home": return 0x009A;       // Consumer Media Select Home (device home screen)
+            case "home": return 0x0223;       // Consumer AC Home maps to Android KEYCODE_HOME
             case "forward": return 0x0225;    // Consumer AC Forward
             case "menu": return 0x0040;       // Consumer Menu
             case "volume_up": return 0x00E9;
