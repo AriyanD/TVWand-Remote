@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { Capacitor } from '@capacitor/core';
 
 import { tap } from '../lib/haptics';
 import { ACTION_LABELS } from '../lib/remote';
@@ -59,6 +60,20 @@ export function RemoteProvider({ client, children }: { client?: RemoteClient; ch
 
   useEffect(() => connectionManager.subscribe(() => setConnection(connectionManager.getSnapshot())), []);
 
+  const autoConnectAttempted = useRef(false);
+  useEffect(() => {
+    if (Capacitor.getPlatform() !== 'android' || autoConnectAttempted.current) return;
+    autoConnectAttempted.current = true;
+    const lastBluetoothDevice = connectionManager.getSnapshot().savedDevices
+      .filter((device) => device.transport === 'bluetooth')
+      .sort((a, b) => (b.lastConnectedAt ?? b.savedAt) - (a.lastConnectedAt ?? a.savedAt))[0];
+    if (lastBluetoothDevice) {
+      void connectionManager.connectSaved(lastBluetoothDevice.id).catch((error) => {
+        console.info('[PulseCast] Automatic Bluetooth reconnect did not complete:', error);
+      });
+    }
+  }, []);
+
   const show = useCallback((text: string) => {
     setFeedback({ text, visible: true });
     window.clearTimeout(timer.current);
@@ -79,7 +94,7 @@ export function RemoteProvider({ client, children }: { client?: RemoteClient; ch
       }
       activeClient.sendAction(action);
       tap();
-      show(connection.status === 'demo' ? `Demo • ${ACTION_LABELS[action]}` : ACTION_LABELS[action]);
+      show(ACTION_LABELS[action]);
     },
     key: (key, label, modifiers) => {
       if (!supports('text')) { setUnsupportedDialog({ title: 'Text input unavailable', message: capabilityFallback('text') }); return; }
