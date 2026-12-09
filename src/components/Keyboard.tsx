@@ -80,6 +80,8 @@ export function Keyboard() {
   const [shift, setShift] = useState(true);
   const [ctrl, setCtrl] = useState(false);
   const [symbols, setSymbols] = useState(false);
+  const [textDraft, setTextDraft] = useState('');
+  const [sendingText, setSendingText] = useState(false);
 
   const layout = LAYOUTS[layoutId];
   const rows = symbols ? SYMBOL_ROWS : layout.rows;
@@ -95,6 +97,20 @@ export function Keyboard() {
     return <Key key={ch} label={shown} requiresText onPress={() => send(shown)} />;
   };
 
+  const submitText = async () => {
+    const value = textDraft;
+    if (!value.trim() || sendingText) return;
+    setSendingText(true);
+    try {
+      await remote.sendText(value);
+      setTextDraft('');
+    } catch {
+      // The remote context displays the native transport error.
+    } finally {
+      setSendingText(false);
+    }
+  };
+
   const cycleLayout = () => {
     const next = LAYOUT_ORDER[(LAYOUT_ORDER.indexOf(layoutId) + 1) % LAYOUT_ORDER.length];
     setLayoutId(next);
@@ -106,6 +122,27 @@ export function Keyboard() {
       aria-label="Keyboard"
       className="remote-keyboard flex shrink-0 flex-col gap-1 rounded-lg border border-light-outline-variant bg-light-surface-container p-1.5 dark:border-dark-outline-variant dark:bg-dark-surface-container"
     >
+      <div className="flex min-w-0 items-stretch gap-1.5">
+        <textarea
+          aria-label="Text to send to TV"
+          value={textDraft}
+          onChange={(event) => setTextDraft(event.target.value.slice(0, 512))}
+          placeholder={remote.capabilities.text ? 'Paste or type text here…' : 'Text input unavailable'}
+          disabled={!remote.capabilities.text || sendingText}
+          rows={2}
+          maxLength={512}
+          className="min-h-10 min-w-0 flex-1 resize-none rounded-md border border-light-outline-variant bg-light-surface-container-highest px-2 py-1.5 font-body text-body-sm text-light-on-surface placeholder:text-light-on-surface-variant/70 focus:border-accent focus:outline-none disabled:opacity-40 dark:border-dark-outline-variant dark:bg-dark-surface-container-highest dark:text-dark-on-surface"
+        />
+        <button
+          type="button"
+          onClick={() => void submitText()}
+          disabled={!remote.capabilities.text || !textDraft.trim() || sendingText}
+          className="min-w-[58px] rounded-md bg-light-primary px-2 font-label text-label-sm text-light-on-primary disabled:cursor-not-allowed disabled:opacity-40 dark:bg-dark-primary dark:text-dark-on-primary"
+          aria-label="Send text to TV"
+        >
+          {sendingText ? '…' : 'Send'}
+        </button>
+      </div>
       <Row>{layout.numbers.map(renderChar)}</Row>
       <Row>{rows[0].map(renderChar)}</Row>
       <Row indent={rows[1].length <= 9}>{rows[1].map(renderChar)}</Row>
