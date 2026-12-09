@@ -5,16 +5,16 @@ import { useFeedback, useRemote } from '../hooks/RemoteContext';
 import { cx } from '../lib/cx';
 import { Icon } from './Icon';
 
-const DOT_SPACING = 18;
-const BASE_RADIUS = 1.6;
-const MAX_RADIUS = 5.2;
-const EFFECT_RADIUS = 64;
+const DOT_SPACING = 12;
+const BASE_RADIUS = 1.05;
+const MAX_RADIUS = 3.3;
+const EFFECT_RADIUS = 42;
 const BASE_COLOR = { r: 156, g: 163, b: 175, a: 0.3 };
-const ACTIVE_COLOR = { r: 168, g: 85, b: 247, a: 1.0 };
+const ACTIVE_COLOR = { r: 249, g: 115, b: 22, a: 0.95 };
 const SENSITIVITY = 1.6;
 const TAP_MAX_MS = 220;
 const TAP_MAX_DISTANCE = 6;
-const POINTER_FADE_MS = 1100;
+const TRAIL_LIFETIME_MS = 680;
 const POINTER_FALLBACK = 'The current TV connection does not support mouse-pointer movement or trackpad clicks. Use the on-screen D-pad and OK button to navigate the TV instead.';
 
 interface Dot {
@@ -43,7 +43,7 @@ export function Padmouse() {
   const surfaceRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pointer = useRef({ x: -999, y: -999, active: false });
-  const fadeTimer = useRef<number>();
+  const trail = useRef<Array<{ x: number; y: number; time: number }>>([]);
   const gesture = useRef({ down: false, lastX: 0, lastY: 0, startX: 0, startY: 0, startT: 0, moved: 0 });
 
   useEffect(() => {
@@ -85,17 +85,21 @@ export function Padmouse() {
 
     const render = () => {
       ctx.clearRect(0, 0, width, height);
-      const p = pointer.current;
+      const now = performance.now();
+      const activeTrail = trail.current.filter((point) => now - point.time < TRAIL_LIFETIME_MS);
+      trail.current = activeTrail;
       for (const dot of dots) {
         let target = 0;
-        if (p.active) {
-          const dist = Math.hypot(dot.x - p.x, dot.y - p.y);
+        for (const point of activeTrail) {
+          const age = now - point.time;
+          const dist = Math.hypot(dot.x - point.x, dot.y - point.y);
           if (dist < EFFECT_RADIUS) {
-            const t = 1 - dist / EFFECT_RADIUS;
-            target = t * t;
+            const spatial = 1 - dist / EFFECT_RADIUS;
+            const temporal = 1 - age / TRAIL_LIFETIME_MS;
+            target = Math.max(target, spatial * spatial * temporal * temporal);
           }
         }
-        dot.intensity += (target - dot.intensity) * 0.22;
+        dot.intensity += (target - dot.intensity) * 0.24;
         const k = dot.intensity;
         const radius = BASE_RADIUS + (MAX_RADIUS - BASE_RADIUS) * k;
         const r = Math.round(BASE_COLOR.r + (ACTIVE_COLOR.r - BASE_COLOR.r) * k);
@@ -117,21 +121,23 @@ export function Padmouse() {
 
     return () => {
       cancelAnimationFrame(raf);
-      window.clearTimeout(fadeTimer.current);
       observer.disconnect();
     };
   }, []);
 
-  const keepPointerVisible = () => {
-    window.clearTimeout(fadeTimer.current);
-    pointer.current.active = true;
-  };
-
   const track = (e: PointerEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    pointer.current.x = e.clientX - rect.left;
-    pointer.current.y = e.clientY - rect.top;
-    keepPointerVisible();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    pointer.current.x = x;
+    pointer.current.y = y;
+    const now = performance.now();
+    const points = trail.current;
+    const previous = points[points.length - 1];
+    if (!previous || Math.hypot(x - previous.x, y - previous.y) >= 2.5) {
+      points.push({ x, y, time: now });
+      if (points.length > 180) points.splice(0, points.length - 180);
+    }
   };
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
@@ -170,15 +176,8 @@ export function Padmouse() {
       if (isTap) remote.click('left');
     }
     g.down = false;
-    if (cancelled) pointer.current.active = false;
-    if (e.pointerType === 'mouse') keepPointerVisible();
-  };
-
-  const onPointerLeave = () => {
-    window.clearTimeout(fadeTimer.current);
-    fadeTimer.current = window.setTimeout(() => {
-      pointer.current.active = false;
-    }, POINTER_FADE_MS);
+    // Keep only the fading movement path; never pin a bright dot at the final touch position.
+    pointer.current.active = false;
   };
 
   return (
@@ -193,7 +192,6 @@ export function Padmouse() {
         onPointerMove={onPointerMove}
         onPointerUp={(e) => endGesture(e, false)}
         onPointerCancel={(e) => endGesture(e, true)}
-        onPointerLeave={onPointerLeave}
       >
         <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
         <div className="pointer-events-none absolute left-3 top-2 flex items-center gap-gutter-xs rounded-full border border-light-outline-variant bg-light-surface-container px-gutter-sm py-gutter-xs opacity-85 dark:border-dark-outline-variant dark:bg-dark-surface-container">
