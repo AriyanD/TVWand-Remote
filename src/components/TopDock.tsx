@@ -37,7 +37,7 @@ export function TopDock() {
   return (
     <nav
       aria-label="TV quick controls"
-      className={`grid ${remote.capabilities.voice ? "grid-cols-5" : "grid-cols-4"} items-center gap-1 rounded-lg border border-light-outline-variant bg-light-surface-container p-gutter-sm dark:border-dark-outline-variant dark:bg-dark-surface-container`}
+      className={`remote-top-dock grid ${remote.capabilities.voice ? "grid-cols-5" : "grid-cols-4"} items-center gap-1 rounded-lg border border-light-outline-variant bg-light-surface-container p-gutter-sm dark:border-dark-outline-variant dark:bg-dark-surface-container`}
     >
       <IconButton icon="arrow_back" label="Back" capability="dpad" onPress={() => remote.action('back')} className="h-10 w-full" />
       <IconButton icon="home" label="Home" capability="dpad" onPress={() => remote.action('home')} className="h-10 w-full" />
