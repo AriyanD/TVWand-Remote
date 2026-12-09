@@ -137,7 +137,8 @@ export class ConnectionManager {
   }
 
   handleConnectionLost(reason?: string): void {
-    if (this.snapshot.status !== 'connected') return;
+    // A discovery scan flips the status to 'discovering' even while a TV is connected, so key off the driver.
+    if (!this.activeDriver) return;
     this.activeDriver = null;
     this.activeClient = mockRemoteClient;
     this.publish({
@@ -145,6 +146,18 @@ export class ConnectionManager {
       device: null,
       message: reason ? `TV connection lost: ${reason}` : 'TV connection lost. Reconnect to continue.',
     });
+  }
+
+  /** The link dropped but the driver is retrying by itself: keep the client, show progress instead of "lost". */
+  handleReconnecting(message?: string): void {
+    if (!this.activeDriver || this.snapshot.status !== 'connected') return;
+    this.publish({ status: 'connecting', message: message ?? 'Connection dropped — reconnecting…' });
+  }
+
+  handleReconnected(): void {
+    const device = this.snapshot.device;
+    if (!this.activeDriver || !device || this.snapshot.status !== 'connecting') return;
+    this.publish({ status: 'connected', message: `Connected • ${device.transport === 'wifi' ? 'Wi-Fi' : 'Bluetooth'}` });
   }
 
   async disconnect(): Promise<void> {
