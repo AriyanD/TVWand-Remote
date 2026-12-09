@@ -39,8 +39,13 @@ function RemoteScreen() {
 
         <MediaControls />
 
-        <div className="min-h-[72px] flex-1">
-          <Padmouse />
+        <div className="flex min-h-0 flex-1 items-center justify-center">
+          <div
+            className="w-full"
+            style={{ width: 'min(100%, max(180px, calc((100dvh - 560px) * 1.7778)))' }}
+          >
+            <Padmouse />
+          </div>
         </div>
 
         <Keyboard />
