@@ -1,6 +1,7 @@
 package com.pulsecast.tvbridge;
 
 import android.Manifest;
+import android.app.Activity;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothHidDevice;
@@ -12,6 +13,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
+import com.getcapacitor.ActivityResult;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -280,8 +282,8 @@ public class BluetoothHidPlugin extends Plugin {
     private String safeName(BluetoothDevice device) {
         try {
             String name = device.getName();
-            return name == null || name.trim().isEmpty() ? "Bluetooth TV" : name;
-        } catch (SecurityException exception) { return "Bluetooth TV"; }
+            return name == null || name.trim().isEmpty() ? "Bluetooth device" : name;
+        } catch (SecurityException exception) { return "Bluetooth device"; }
     }
 
     private boolean supported() {
@@ -337,12 +339,27 @@ public class BluetoothHidPlugin extends Plugin {
         return getPermissionState("bluetooth") == com.getcapacitor.PermissionState.GRANTED;
     }
 
+    @com.getcapacitor.annotation.ActivityCallback
+    private void bluetoothEnableResult(PluginCall call, ActivityResult result) {
+        BluetoothAdapter current = bluetoothAdapter();
+        if (result.getResultCode() != Activity.RESULT_OK || current == null || !current.isEnabled()) {
+            call.reject("Bluetooth was not enabled. Turn it on to connect to a Bluetooth device.", "BLUETOOTH_DISABLED");
+            return;
+        }
+        startInternal(call);
+    }
+
     private void startInternal(PluginCall call) {
         Boolean flag = call.getBoolean("discoverable", true);
         boolean discoverable = flag == null || flag;
         BluetoothAdapter current = bluetoothAdapter();
-        if (current == null || !current.isEnabled()) {
-            call.reject("Turn on Bluetooth in Android settings, then try again.", "BLUETOOTH_DISABLED");
+        if (current == null) {
+            call.reject("This device does not have a Bluetooth adapter.", "BLUETOOTH_UNAVAILABLE");
+            return;
+        }
+        if (!current.isEnabled()) {
+            // Android requires explicit user approval; ACTION_REQUEST_ENABLE shows the system prompt.
+            startActivityForResult(call, new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE), "bluetoothEnableResult");
             return;
         }
         // Already running: do not wait for a callback that will never come.
@@ -674,9 +691,11 @@ public class BluetoothHidPlugin extends Plugin {
     }
 
     private void sendConsumer(int usage) throws InterruptedException {
-        sendInput(REPORT_CONSUMER, new byte[] {(byte) usage, (byte) (usage >> 8)}, "media-control");
+        // Consumer-control selectors are often sampled more slowly by TV firmware than keyboard keys.
+        sendInput(REPORT_CONSUMER, new byte[] {(byte) usage, (byte) (usage >> 8)}, "consumer-control");
+        pause(50);
+        sendInput(REPORT_CONSUMER, new byte[2], "consumer-control release");
         pause(REPORT_GAP_MS);
-        sendInput(REPORT_CONSUMER, new byte[2], "media-control release");
     }
 
     @PluginMethod
@@ -717,6 +736,10 @@ public class BluetoothHidPlugin extends Plugin {
     static int consumerUsage(String action) {
         if (action == null) return 0;
         switch (action) {
+            case "back": return 0x0224;       // Consumer AC Back
+            case "home": return 0x0223;       // Consumer AC Home
+            case "forward": return 0x0225;    // Consumer AC Forward
+            case "menu": return 0x0040;       // Consumer Menu
             case "volume_up": return 0x00E9;
             case "volume_down": return 0x00EA;
             case "mute": return 0x00E2;
@@ -738,9 +761,7 @@ public class BluetoothHidPlugin extends Plugin {
             case "left": return 0x50;
             case "right": return 0x4F;
             case "ok": return 0x28;
-            case "back": case "escape": return 0x29;
-            case "home": return 0x4A;
-            case "menu": return 0x65;
+            case "escape": return 0x29;
             case "power": return 0x00;
             default: return 0;
         }
