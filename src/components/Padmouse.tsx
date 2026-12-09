@@ -28,7 +28,7 @@ function FeedbackPill() {
   return (
     <div
       className={cx(
-        'pointer-events-none absolute right-3 top-3 rounded-full bg-light-primary px-gutter-sm py-gutter-xs text-light-on-primary transition-opacity duration-300 dark:bg-dark-primary dark:text-dark-on-primary',
+        'pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-light-primary px-gutter-sm py-gutter-xs text-light-on-primary transition-opacity duration-300 dark:bg-dark-primary dark:text-dark-on-primary',
         visible ? 'opacity-100' : 'opacity-0',
       )}
     >
