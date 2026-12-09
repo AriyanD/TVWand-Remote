@@ -2,7 +2,7 @@ import type { RemoteClient } from './remote';
 import { NO_CAPABILITIES } from './remote';
 import type { TvDevice, TvDriver, TvProtocol, TvPairingSession, TvTransport } from '../drivers/types';
 
-export type ConnectionStatus = 'demo' | 'disconnected' | 'discovering' | 'connecting' | 'connected';
+export type ConnectionStatus = 'disconnected' | 'discovering' | 'connecting' | 'connected';
 
 export interface SavedTvDevice extends TvDevice {
   savedAt: number;
@@ -175,7 +175,7 @@ export class ConnectionManager {
       await this.activeDriver?.disconnect?.();
     } finally {
       this.activeDriver = null;
-      this.activeClient = mockRemoteClient;
+      this.activeClient = { capabilities: NO_CAPABILITIES, sendAction: () => undefined, sendKey: () => undefined, sendText: () => undefined, movePointer: () => undefined, click: () => undefined, startVoice: async () => undefined, stopVoice: async () => undefined };
       this.publish({ status: 'disconnected', device: null, message: 'Disconnected' });
     }
   }
