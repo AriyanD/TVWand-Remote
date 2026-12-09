@@ -99,7 +99,7 @@ export function Keyboard() {
 
   const submitText = async () => {
     const value = textDraft;
-    if (!value.trim() || sendingText) return;
+    if (!value.length || sendingText) return;
     setSendingText(true);
     try {
       await remote.sendText(value);
@@ -127,7 +127,7 @@ export function Keyboard() {
           aria-label="Text to send to TV"
           value={textDraft}
           onChange={(event) => setTextDraft(event.target.value.slice(0, 512))}
-          placeholder={remote.capabilities.text ? 'Paste or type text here…' : 'Text input unavailable'}
+          placeholder={remote.capabilities.text ? 'Paste or type text (max 512 chars)…' : 'Text input unavailable'}
           disabled={!remote.capabilities.text || sendingText}
           rows={2}
           maxLength={512}
