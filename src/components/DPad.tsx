@@ -31,7 +31,7 @@ export function DPad() {
           label="Mute"
           capability="volume"
           onPress={() => remote.action('mute')}
-          className="!h-[min(100%,56px)] !w-[min(100%,56px)] !max-w-none !rounded-md !border !border-light-outline-variant !bg-light-surface-container-high hover:!bg-light-surface-container-highest dark:!border-dark-outline-variant dark:!bg-dark-surface-container-high dark:hover:!bg-dark-surface-container-highest"
+          className="!h-12 !w-12 !max-w-none !rounded-md !border !border-light-outline-variant !bg-light-surface-container-high hover:!bg-light-surface-container-highest dark:!border-dark-outline-variant dark:!bg-dark-surface-container-high dark:hover:!bg-dark-surface-container-highest"
         />
       </div>
 
