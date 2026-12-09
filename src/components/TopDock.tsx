@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import type { PointerEvent } from 'react';
 import { useRemote } from '../hooks/RemoteContext';
 import { IconButton } from './IconButton';
 import { Icon } from './Icon';
@@ -8,20 +9,17 @@ export function TopDock() {
   const remote = useRemote();
   const voiceHeld = useRef(false);
   const voiceReady = useRef(false);
-  const voiceStart = useRef<Promise<void> | null>(null);
 
-  const handleVoiceDown = (event: React.PointerEvent<HTMLButtonElement>) => {
+  const handleVoiceDown = (event: PointerEvent<HTMLButtonElement>) => {
     if (voiceHeld.current) return;
     voiceHeld.current = true;
     voiceReady.current = false;
     event.currentTarget.setPointerCapture(event.pointerId);
     const pending = remote.startVoice();
-    voiceStart.current = pending;
     void pending.finally(() => {
       voiceReady.current = true;
       if (!voiceHeld.current) {
         voiceReady.current = false;
-        voiceStart.current = null;
         void remote.stopVoice();
       }
     });
@@ -32,7 +30,6 @@ export function TopDock() {
     voiceHeld.current = false;
     if (voiceReady.current) {
       voiceReady.current = false;
-      voiceStart.current = null;
       void remote.stopVoice();
     }
   };
