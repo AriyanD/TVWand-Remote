@@ -887,6 +887,25 @@ public class BluetoothHidPlugin extends Plugin {
         call.resolve();
     }
 
-    // Do not tear down the HID profile when the Activity/WebView is backgrounded or recreated.
-    // RemoteConnectionService keeps the process in the foreground until the user disconnects.
+    @Override
+    protected void handleOnDestroy() {
+        if (!RemoteConnectionService.isKeepingConnection()) {
+            userDisconnected = true;
+            mainHandler.removeCallbacksAndMessages(null);
+            sender.shutdownNow();
+            BluetoothHidDevice proxy = hid;
+            if (proxy != null) {
+                try {
+                    BluetoothDevice device = connectedDevice;
+                    if (device != null) proxy.disconnect(device);
+                    if (appRegistered) proxy.unregisterApp();
+                    bluetoothAdapter().closeProfileProxy(BluetoothProfile.HID_DEVICE, proxy);
+                } catch (Exception ignored) { }
+            }
+            hid = null;
+            appRegistered = false;
+            connectedDevice = null;
+        }
+        super.handleOnDestroy();
+    }
 }
