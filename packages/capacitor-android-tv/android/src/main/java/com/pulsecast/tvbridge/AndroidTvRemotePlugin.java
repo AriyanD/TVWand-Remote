@@ -988,6 +988,17 @@ public class AndroidTvRemotePlugin extends Plugin {
         return message == null || message.trim().isEmpty() ? exception.getClass().getSimpleName() : message;
     }
 
-    // The foreground connection service owns the lifetime of an active remote session.
-    // Do not close sockets merely because the Activity/WebView is backgrounded or recreated.
+    // Keep active sockets while the foreground service owns the connection; otherwise release plugin resources.
+    @Override
+    protected void handleOnDestroy() {
+        if (!RemoteConnectionService.isKeepingConnection()) {
+            closeRemoteSession();
+            for (PairingState state : pairingSessions.values()) {
+                try { state.socket.close(); } catch (Exception ignored) { }
+            }
+            pairingSessions.clear();
+            ioExecutor.shutdownNow();
+        }
+        super.handleOnDestroy();
+    }
 }
