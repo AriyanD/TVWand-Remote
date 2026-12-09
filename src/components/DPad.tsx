@@ -4,8 +4,8 @@ import { IconButton } from './IconButton';
 /** Keep the navigator mathematically centred; the left half shares its space with Mute. */
 export function DPad() {
   const remote = useRemote();
-  const navSize = 'clamp(96px, min(34vw, 17dvh), 136px)';
-  const radius = 'calc(clamp(96px, min(34vw, 17dvh), 136px) / 2)';
+  const navSize = 'clamp(80px, min(27vw, 12dvh), 108px)';
+  const radius = 'calc(clamp(80px, min(27vw, 12dvh), 108px) / 2)';
   const leftArc = {
     maskImage: 'radial-gradient(circle ' + radius + ' at 100% 50%, transparent 99%, #000 100%)',
     WebkitMaskImage: 'radial-gradient(circle ' + radius + ' at 100% 50%, transparent 99%, #000 100%)',
@@ -32,7 +32,7 @@ export function DPad() {
             label="Mute"
             capability="volume"
             onPress={() => remote.action('mute')}
-            className="!h-12 !w-12 !max-w-none !rounded-md !border !border-light-outline-variant !bg-light-surface-container-high hover:!bg-light-surface-container-highest dark:!border-dark-outline-variant dark:!bg-dark-surface-container-high dark:hover:!bg-dark-surface-container-highest"
+            className="!h-10 !w-10 !max-w-none !rounded-md !border !border-light-outline-variant !bg-light-surface-container-high hover:!bg-light-surface-container-highest dark:!border-dark-outline-variant dark:!bg-dark-surface-container-high dark:hover:!bg-dark-surface-container-highest"
           />
         </div>
         <div className="z-0 grid min-w-0 grid-rows-2 overflow-hidden" style={leftArc}>
