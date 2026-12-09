@@ -34,18 +34,18 @@ export function StatusBar({
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
             aria-label="Donate"
             title="Donate"
             onClick={() => setDonateOpen(true)}
-            className="flex h-10 items-center justify-center gap-1 rounded-md border border-pink-500/30 bg-pink-500/10 px-2 text-pink-600 transition-colors hover:bg-pink-500/20 active:scale-95 dark:text-pink-300"
+            className="flex h-10 min-w-[78px] shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md border border-pink-500/30 bg-pink-500/10 px-3 text-pink-600 transition-colors hover:bg-pink-500/20 active:scale-95 dark:text-pink-300"
           >
             <Icon name="favorite" size={15} />
             <span className="font-label text-[10px] leading-none">Donate</span>
           </button>
-          <IconButton icon="cast_connected" iconSize={18} label="TV connection settings" onPress={onOpenSettings} className="h-10 w-10" />
+          <IconButton icon="cast_connected" iconSize={18} label="TV connection settings" onPress={onOpenSettings} className="h-10 w-10 shrink-0" />
         </div>
       </div>
       <DonateDialog open={donateOpen} onClose={() => setDonateOpen(false)} />
