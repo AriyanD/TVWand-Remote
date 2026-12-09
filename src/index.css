@@ -38,24 +38,71 @@ button {
   -webkit-tap-highlight-color: transparent;
 }
 
-@media (max-height: 760px) {
-  .remote-keyboard-key {
-    height: 36px;
-  }
+.remote-screen {
+  gap: 8px;
+}
 
+.trackpad-frame {
+  flex: none;
+}
+
+.remote-keyboard {
+  gap: 4px;
+}
+
+.remote-keyboard-key {
+  height: 40px;
+  min-height: 0;
+}
+
+.keyboard-paste-field {
+  height: 48px;
+  min-height: 48px;
+  line-height: 16px;
+}
+
+@media (max-height: 760px) {
   .remote-screen {
     gap: 6px;
+  }
+
+  .remote-keyboard {
+    gap: 3px;
+    padding: 4px;
+  }
+
+  .remote-keyboard-key {
+    height: 34px;
+  }
+
+  .keyboard-paste-field {
+    height: 40px;
+    min-height: 40px;
+    padding-top: 4px;
+    padding-bottom: 4px;
   }
 }
 
 @media (max-height: 680px) {
-  .remote-keyboard-key {
-    height: 32px;
-  }
-
   .remote-screen {
     gap: 4px;
     padding-top: max(4px, env(safe-area-inset-top)) !important;
     padding-bottom: max(4px, env(safe-area-inset-bottom)) !important;
+  }
+
+  .remote-keyboard {
+    gap: 2px;
+    padding: 3px;
+  }
+
+  .remote-keyboard-key {
+    height: 30px;
+  }
+
+  .keyboard-paste-field {
+    height: 34px;
+    min-height: 34px;
+    padding-top: 2px;
+    padding-bottom: 2px;
   }
 }
