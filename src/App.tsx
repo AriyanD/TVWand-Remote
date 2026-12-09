@@ -25,7 +25,7 @@ function RemoteScreen() {
       >
         <header className="flex shrink-0 flex-col gap-2">
           <StatusBar
-            tvName={connection.device?.name ?? (connection.status === 'demo' ? 'Demo mode' : 'No TV connected')}
+            tvName={connection.device?.name ?? 'No device connected'}
             connectionLabel={connection.message}
             connected={connection.status === 'connected'}
             onOpenSettings={() => setPickerOpen(true)}
@@ -50,7 +50,6 @@ function RemoteScreen() {
         open={pickerOpen}
         snapshot={connection}
         onClose={() => setPickerOpen(false)}
-        onDemo={() => { connectionManager.enableDemoMode(); setPickerOpen(false); }}
         onDisconnect={() => { void connectionManager.disconnect(); }}
       />
     </>
