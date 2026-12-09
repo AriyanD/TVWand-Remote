@@ -433,6 +433,7 @@ public class AndroidTvRemotePlugin extends Plugin {
         ioExecutor.execute(() -> {
             try {
                 closeRemoteSession();
+                RemoteConnectionService.stop(getContext());
                 KeyStore store = identity().loadOrCreate();
                 X509Certificate pinned = identity().serverCertificate(store, target);
                 if (pinned == null) throw new IllegalStateException("This TV has not been paired with PulseCast yet. Pair it first.");
