@@ -11,7 +11,7 @@ import { Icon } from './Icon';
 type KeyVariant = 'key' | 'modifier' | 'active' | 'primary';
 
 const KEY_BASE =
-  'remote-keyboard-key flex h-10 min-w-0 items-center justify-center rounded-sm transition-all duration-150 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent';
+  'remote-keyboard-key aspect-square flex h-10 min-w-0 items-center justify-center rounded-sm transition-all duration-150 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent';
 
 const KEY_VARIANTS: Record<KeyVariant, string> = {
   key: 'bg-light-surface-container-highest text-light-on-surface dark:bg-dark-surface-container-highest dark:text-dark-on-surface',
