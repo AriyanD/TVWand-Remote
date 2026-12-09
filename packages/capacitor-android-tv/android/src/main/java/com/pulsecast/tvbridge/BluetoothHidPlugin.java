@@ -140,7 +140,7 @@ public class BluetoothHidPlugin extends Plugin {
                         && proxy.getConnectionState(pluggedDevice) == BluetoothProfile.STATE_CONNECTED) {
                     connectedDevice = pluggedDevice;
                     lastDevice = pluggedDevice;
-                    RemoteConnectionService.start(getContext());
+                    RemoteConnectionService.start(getContext(), false);
                     emitConnection(pluggedDevice, BluetoothProfile.STATE_CONNECTED, false, false, null);
                 }
             } catch (SecurityException ignored) { }
@@ -161,7 +161,7 @@ public class BluetoothHidPlugin extends Plugin {
             if (state == BluetoothProfile.STATE_CONNECTED) {
                 connectedDevice = device;
                 lastDevice = device;
-                RemoteConnectionService.start(getContext());
+                RemoteConnectionService.start(getContext(), false);
                 // Do not reset hostProtocol here: some hosts issue SET_PROTOCOL before this callback.
                 // connectInternal()/attemptReconnect() initialize report mode before the handshake.
                 reconnectAttempts = 0;
@@ -535,7 +535,7 @@ public class BluetoothHidPlugin extends Plugin {
             int state = proxy.getConnectionState(device);
             if (state == BluetoothProfile.STATE_CONNECTED) {
                 connectedDevice = device;
-                RemoteConnectionService.start(getContext());
+                RemoteConnectionService.start(getContext(), false);
                 call.resolve(new JSObject().put("connecting", false).put("connected", true));
                 return;
             }
