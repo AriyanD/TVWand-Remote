@@ -9,7 +9,7 @@ import { TvPicker } from './components/TvPicker';
 import { RemoteProvider, useConnection } from './hooks/RemoteContext';
 import { connectionManager } from './lib/ConnectionManager';
 import './drivers/register';
-
+ 
 function RemoteScreen() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const connection = useConnection();
@@ -23,7 +23,7 @@ function RemoteScreen() {
           paddingBottom: 'max(8px, env(safe-area-inset-bottom))',
         }}
       >
-        <header className="flex shrink-0 flex-col gap-2">
+        <header className="flex shrink-0 flex-col gap-1">
           <StatusBar
             tvName={connection.device?.name ?? 'No device connected'}
             connectionLabel={connection.message}
@@ -37,13 +37,12 @@ function RemoteScreen() {
           <DPad />
         </div>
 
-        <MediaControls />
+        <div className="shrink-0">
+          <MediaControls />
+        </div>
 
-        <div className="flex min-h-0 flex-1 items-center justify-center">
-          <div
-            className="w-full"
-            style={{ width: 'min(100%, 48dvh)' }}
-          >
+        <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden">
+          <div className="trackpad-frame h-full max-h-full aspect-video w-auto max-w-full">
             <Padmouse />
           </div>
         </div>
