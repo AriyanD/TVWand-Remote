@@ -12,14 +12,19 @@ import android.os.IBinder;
 public final class RemoteConnectionService extends Service {
     private static final String CHANNEL_ID = "tv_connection";
     private static final int NOTIFICATION_ID = 0x5043;
+    private static volatile boolean keepAliveRequested = false;
+
+    public static boolean isKeepingConnection() { return keepAliveRequested; }
 
     public static void start(Context context) {
+        keepAliveRequested = true;
         Intent intent = new Intent(context, RemoteConnectionService.class);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent);
         else context.startService(intent);
     }
 
     public static void stop(Context context) {
+        keepAliveRequested = false;
         context.stopService(new Intent(context, RemoteConnectionService.class));
     }
 
@@ -57,6 +62,7 @@ public final class RemoteConnectionService extends Service {
     }
 
     @Override public void onDestroy() {
+        keepAliveRequested = false;
         stopForeground(true);
         super.onDestroy();
     }
