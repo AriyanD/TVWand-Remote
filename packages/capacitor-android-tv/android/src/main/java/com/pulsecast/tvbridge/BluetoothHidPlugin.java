@@ -44,6 +44,7 @@ public class BluetoothHidPlugin extends Plugin {
     private static final int REPORT_CONSUMER = 2;
     private static final int REPORT_MOUSE = 3;
     private static final int REPORT_SYSTEM = 4;
+    private static final int REPORT_CONSUMER_BUTTONS = 5;
     /** Gap between a press and its release; some TVs drop reports that arrive back-to-back. */
     private static final long REPORT_GAP_MS = 12;
     private static final long CLICK_GAP_MS = 30;
@@ -61,8 +62,18 @@ public class BluetoothHidPlugin extends Plugin {
         (byte)0x29,(byte)0x65,(byte)0x81,(byte)0x00,(byte)0xC0,
         (byte)0x05,(byte)0x0C,(byte)0x09,(byte)0x01,(byte)0xA1,(byte)0x01,
         (byte)0x85,(byte)0x02,(byte)0x15,(byte)0x00,(byte)0x26,(byte)0xFF,(byte)0x0F,
+        // Selector usages (AC Back/Home/Forward) use a 16-bit array report.
         (byte)0x19,(byte)0x00,(byte)0x2A,(byte)0xFF,(byte)0x0F,(byte)0x75,(byte)0x10,
-        (byte)0x95,(byte)0x01,(byte)0x81,(byte)0x00,(byte)0xC0,
+        (byte)0x95,(byte)0x01,(byte)0x81,(byte)0x00,
+        // OOC/OSC/RTC controls are variable one-bit fields, not a 16-bit selector array.
+        // Bit order: Mute, Volume+, Volume-, Channel+, Channel-, Play/Pause, Rewind, Fast Forward, Voice, Menu.
+        (byte)0x85,(byte)0x05,(byte)0x15,(byte)0x00,(byte)0x25,(byte)0x01,
+        (byte)0x75,(byte)0x01,(byte)0x95,(byte)0x0A,
+        (byte)0x09,(byte)0xE2,(byte)0x09,(byte)0xE9,(byte)0x09,(byte)0xEA,
+        (byte)0x09,(byte)0x9C,(byte)0x09,(byte)0x9D,(byte)0x09,(byte)0xCD,
+        (byte)0x09,(byte)0xB4,(byte)0x09,(byte)0xB3,(byte)0x09,(byte)0xCF,
+        (byte)0x09,(byte)0x40,(byte)0x81,(byte)0x02,
+        (byte)0x95,(byte)0x06,(byte)0x81,(byte)0x03,(byte)0xC0,
         // Standard three-button relative mouse: buttons, X, Y (no wheel/extended buttons).
         // Keeping this boot-compatible layout avoids TV hosts mis-parsing a 4-byte wheel report.
         (byte)0x05,(byte)0x01,(byte)0x09,(byte)0x02,(byte)0xA1,(byte)0x01,
@@ -221,6 +232,7 @@ public class BluetoothHidPlugin extends Plugin {
             case 0: return new byte[8];                 // boot keyboard
             case REPORT_KEYBOARD: return new byte[8];
             case REPORT_CONSUMER: return new byte[2];
+            case REPORT_CONSUMER_BUTTONS: return new byte[2];
             case REPORT_MOUSE: return new byte[3];
             case REPORT_SYSTEM: return new byte[1];
             default: return null;
@@ -690,11 +702,42 @@ public class BluetoothHidPlugin extends Plugin {
         sendInput(REPORT_SYSTEM, new byte[] {0}, "system-control release");
     }
 
+    static int consumerButtonBit(int usage) {
+        switch (usage) {
+            case 0x00E2: return 0; // Mute (OOC)
+            case 0x00E9: return 1; // Volume Increment (RTC)
+            case 0x00EA: return 2; // Volume Decrement (RTC)
+            case 0x009C: return 3; // Channel Increment (OSC)
+            case 0x009D: return 4; // Channel Decrement (OSC)
+            case 0x00CD: return 5; // Play/Pause (OSC)
+            case 0x00B4: return 6; // Rewind (OOC)
+            case 0x00B3: return 7; // Fast Forward (OOC)
+            case 0x00CF: return 8; // Voice Command (OSC)
+            case 0x0040: return 9; // Menu (OOC)
+            default: return -1;
+        }
+    }
+
+    static int consumerReportId(int usage) {
+        if (usage >= 0x0223 && usage <= 0x0225) return REPORT_CONSUMER;
+        return consumerButtonBit(usage) >= 0 ? REPORT_CONSUMER_BUTTONS : 0;
+    }
+
     private void sendConsumer(int usage) throws InterruptedException {
-        // Consumer-control selectors are often sampled more slowly by TV firmware than keyboard keys.
-        sendInput(REPORT_CONSUMER, new byte[] {(byte) usage, (byte) (usage >> 8)}, "consumer-control");
-        pause(50);
-        sendInput(REPORT_CONSUMER, new byte[2], "consumer-control release");
+        // Consumer selectors and momentary controls have different HID Usage Types and report shapes.
+        if (usage >= 0x0223 && usage <= 0x0225) {
+            sendInput(REPORT_CONSUMER, new byte[] {(byte) usage, (byte) (usage >> 8)}, "consumer-navigation");
+            pause(50);
+            sendInput(REPORT_CONSUMER, new byte[2], "consumer-navigation release");
+        } else {
+            int bit = consumerButtonBit(usage);
+            if (bit < 0) throw new IllegalArgumentException("Unsupported Consumer Control usage: " + usage);
+            byte[] pressed = new byte[2];
+            pressed[bit / 8] = (byte) (1 << (bit % 8));
+            sendInput(REPORT_CONSUMER_BUTTONS, pressed, "consumer-control");
+            pause(50);
+            sendInput(REPORT_CONSUMER_BUTTONS, new byte[2], "consumer-control release");
+        }
         pause(REPORT_GAP_MS);
     }
 
