@@ -25,9 +25,24 @@ export interface BluetoothHidDeviceInfo {
   bonded: boolean;
 }
 
+export interface BluetoothConnectionEvent {
+  connected: boolean;
+  /** Raw HID state. Only `connected` means the TV can receive input; `connecting`/`disconnecting` are transitional. */
+  state?: 'connected' | 'connecting' | 'disconnecting' | 'disconnected';
+  /** True while the plugin is retrying a dropped link on its own. */
+  reconnecting?: boolean;
+  /** True when the plugin stopped retrying. */
+  gaveUp?: boolean;
+  /** `unplugged` (the TV removed the pairing), `profile_lost`, `retries_exhausted`, `permission_revoked`. */
+  reason?: string;
+  name?: string;
+  address?: string;
+}
+
 export interface BluetoothHidPlugin {
   getStatus(): Promise<{ supported: boolean; enabled: boolean; registered: boolean; connected: boolean; hidDeviceRoleAvailable: boolean }>;
-  start(): Promise<{ started: boolean; message: string }>;
+  /** `discoverable: false` only readies the HID profile (used before reconnecting to an already-paired TV). */
+  start(options?: { discoverable?: boolean }): Promise<{ started: boolean; message: string }>;
   listPairedDevices(): Promise<{ devices: BluetoothHidDeviceInfo[]; registered: boolean }>;
   connect(options: { address: string }): Promise<{ connecting: boolean; connected: boolean }>;
   disconnect(): Promise<void>;
@@ -37,7 +52,7 @@ export interface BluetoothHidPlugin {
   movePointer(options: { dx: number; dy: number }): Promise<void>;
   clickPointer(options: { button: 'left' | 'right' }): Promise<void>;
   addListener(eventName: 'bluetoothReady', listenerFunc: (event: { registered: boolean }) => void): Promise<{ remove(): Promise<void> }>;
-  addListener(eventName: 'bluetoothConnectionChanged', listenerFunc: (event: { connected: boolean; name?: string; address?: string }) => void): Promise<{ remove(): Promise<void> }>;
+  addListener(eventName: 'bluetoothConnectionChanged', listenerFunc: (event: BluetoothConnectionEvent) => void): Promise<{ remove(): Promise<void> }>;
   addListener(eventName: 'bluetoothError', listenerFunc: (event: { message: string }) => void): Promise<{ remove(): Promise<void> }>;
 }
 
