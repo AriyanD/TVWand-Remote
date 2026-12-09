@@ -145,7 +145,8 @@ public class BluetoothHidPlugin extends Plugin {
             if (state == BluetoothProfile.STATE_CONNECTED) {
                 connectedDevice = device;
                 lastDevice = device;
-                hostProtocol = BluetoothHidDevice.PROTOCOL_REPORT_MODE;
+                // Do not reset hostProtocol here: some hosts issue SET_PROTOCOL before this callback.
+                // connectInternal()/attemptReconnect() initialize report mode before the handshake.
                 reconnectAttempts = 0;
                 mainHandler.removeCallbacks(reconnectRunnable);
                 emitConnection(device, state, false, false, null);
@@ -265,6 +266,7 @@ public class BluetoothHidPlugin extends Plugin {
                 emitConnection(device, state, false, false, null);
             } else if (state == BluetoothProfile.STATE_DISCONNECTED) {
                 Log.i(TAG, "Reconnect attempt " + reconnectAttempts + " to " + device.getAddress());
+                hostProtocol = BluetoothHidDevice.PROTOCOL_REPORT_MODE;
                 if (!proxy.connect(device)) scheduleReconnect(device);
             }
             // CONNECTING / DISCONNECTING: the state callback will drive the next step.
@@ -506,6 +508,8 @@ public class BluetoothHidPlugin extends Plugin {
                 call.resolve(new JSObject().put("connecting", true).put("connected", false));
                 return;
             }
+            // Initialize before connecting; the TV may switch to BOOT mode during the handshake.
+            hostProtocol = BluetoothHidDevice.PROTOCOL_REPORT_MODE;
             boolean accepted = proxy.connect(device);
             if (!accepted) {
                 lastDevice = null;
@@ -616,23 +620,38 @@ public class BluetoothHidPlugin extends Plugin {
      * Sends one input report. Honors the protocol the host selected: in boot mode reports carry no report id
      * and only keyboard/mouse exist, so the mouse would be silently ignored if we kept using report ids.
      */
+    /** Report-ID and payload layout required by the host's currently selected HID protocol. */
+    static final class HidInputReport {
+        final int reportId;
+        final byte[] payload;
+        HidInputReport(int reportId, byte[] payload) {
+            this.reportId = reportId;
+            this.payload = payload;
+        }
+    }
+
+    static HidInputReport formatInputReport(int reportId, byte[] data, int protocol) {
+        if (protocol != BluetoothHidDevice.PROTOCOL_BOOT_MODE) {
+            return new HidInputReport(reportId, Arrays.copyOf(data, data.length));
+        }
+        if (reportId == REPORT_KEYBOARD) {
+            return new HidInputReport(0, Arrays.copyOf(data, data.length));
+        }
+        if (reportId == REPORT_MOUSE) {
+            // Boot mouse reports contain buttons + X + Y. The report-protocol wheel byte is not present.
+            return new HidInputReport(0, Arrays.copyOf(data, 3));
+        }
+        throw new IllegalStateException("This TV selected Bluetooth boot mode, which only supports keyboard and mouse.");
+    }
+
     private void sendInput(int reportId, byte[] data, String label) {
         BluetoothHidDevice proxy = hid;
         BluetoothDevice device = connectedDevice;
         if (proxy == null || device == null) throw new IllegalStateException("Bluetooth TV is not connected.");
-        int id = reportId;
-        byte[] payload = data;
-        if (hostProtocol == BluetoothHidDevice.PROTOCOL_BOOT_MODE) {
-            if (reportId == REPORT_KEYBOARD) {
-                id = 0;
-            } else if (reportId == REPORT_MOUSE) {
-                id = 0;
-                payload = Arrays.copyOf(data, 3);
-            } else {
-                throw new IllegalStateException("This TV selected Bluetooth boot mode, which only supports keyboard and mouse.");
-            }
+        HidInputReport report = formatInputReport(reportId, data, hostProtocol);
+        if (!proxy.sendReport(device, report.reportId, report.payload)) {
+            throw new IllegalStateException("The TV rejected the " + label + " report.");
         }
-        if (!proxy.sendReport(device, id, payload)) throw new IllegalStateException("The TV rejected the " + label + " report.");
     }
 
     private static void pause(long millis) throws InterruptedException {
