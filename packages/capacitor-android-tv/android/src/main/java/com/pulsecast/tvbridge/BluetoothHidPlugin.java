@@ -535,6 +535,7 @@ public class BluetoothHidPlugin extends Plugin {
             int state = proxy.getConnectionState(device);
             if (state == BluetoothProfile.STATE_CONNECTED) {
                 connectedDevice = device;
+                RemoteConnectionService.start(getContext());
                 call.resolve(new JSObject().put("connecting", false).put("connected", true));
                 return;
             }
