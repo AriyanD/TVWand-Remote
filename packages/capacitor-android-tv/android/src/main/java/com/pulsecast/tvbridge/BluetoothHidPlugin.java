@@ -729,7 +729,7 @@ public class BluetoothHidPlugin extends Plugin {
 
     private void sendConsumer(int usage) throws InterruptedException {
         // Consumer selectors and momentary controls have different HID Usage Types and report shapes.
-        if (usage == 0x009A || (usage >= 0x0224 && usage <= 0x0225)) {
+        if (usage == 0x009A || usage == 0x0223 || (usage >= 0x0224 && usage <= 0x0225)) {
             sendInput(REPORT_CONSUMER, new byte[] {(byte) usage, (byte) (usage >> 8)}, "consumer-navigation");
             pause(50);
             sendInput(REPORT_CONSUMER, new byte[2], "consumer-navigation release");
