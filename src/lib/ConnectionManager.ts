@@ -31,7 +31,7 @@ export class ConnectionManager {
     capabilities: NO_CAPABILITIES,
     sendAction: () => undefined,
     sendKey: () => undefined,
-    sendText: () => undefined,
+    sendText: async () => undefined,
     movePointer: () => undefined,
     click: () => undefined,
     startVoice: async () => undefined,
@@ -150,7 +150,7 @@ export class ConnectionManager {
     // A discovery scan flips the status to 'discovering' even while a TV is connected, so key off the driver.
     if (!this.activeDriver) return;
     this.activeDriver = null;
-    this.activeClient = { capabilities: NO_CAPABILITIES, sendAction: () => undefined, sendKey: () => undefined, sendText: () => undefined, movePointer: () => undefined, click: () => undefined, startVoice: async () => undefined, stopVoice: async () => undefined };
+    this.activeClient = { capabilities: NO_CAPABILITIES, sendAction: () => undefined, sendKey: () => undefined, sendText: async () => undefined, movePointer: () => undefined, click: () => undefined, startVoice: async () => undefined, stopVoice: async () => undefined };
     this.publish({
       status: 'disconnected',
       device: null,
