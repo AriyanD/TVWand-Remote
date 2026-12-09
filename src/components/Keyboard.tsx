@@ -136,7 +136,7 @@ export function Keyboard() {
         <button
           type="button"
           onClick={() => void submitText()}
-          disabled={!remote.capabilities.text || !textDraft.trim() || sendingText}
+          disabled={!remote.capabilities.text || !textDraft.length || sendingText}
           className="min-w-[58px] rounded-md bg-light-primary px-2 font-label text-label-sm text-light-on-primary disabled:cursor-not-allowed disabled:opacity-40 dark:bg-dark-primary dark:text-dark-on-primary"
           aria-label="Send text to TV"
         >
