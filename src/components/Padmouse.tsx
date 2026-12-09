@@ -42,7 +42,6 @@ export function Padmouse() {
   const pointerSupported = remote.capabilities.pointer;
   const surfaceRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const pointer = useRef({ x: -999, y: -999, active: false });
   const trail = useRef<Array<{ x: number; y: number; time: number }>>([]);
   const gesture = useRef({ down: false, lastX: 0, lastY: 0, startX: 0, startY: 0, startT: 0, moved: 0 });
 
@@ -129,8 +128,6 @@ export function Padmouse() {
     const rect = e.currentTarget.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
-    pointer.current.x = x;
-    pointer.current.y = y;
     const now = performance.now();
     const points = trail.current;
     const previous = points[points.length - 1];
@@ -168,7 +165,7 @@ export function Padmouse() {
     if (dx || dy) remote.move(dx * SENSITIVITY, dy * SENSITIVITY);
   };
 
-  const endGesture = (e: PointerEvent<HTMLDivElement>, cancelled: boolean) => {
+  const endGesture = (cancelled: boolean) => {
     if (!pointerSupported) return;
     const g = gesture.current;
     if (g.down && !cancelled) {
@@ -176,8 +173,7 @@ export function Padmouse() {
       if (isTap) remote.click('left');
     }
     g.down = false;
-    // Keep only the fading movement path; never pin a bright dot at the final touch position.
-    pointer.current.active = false;
+
   };
 
   return (
@@ -190,8 +186,8 @@ export function Padmouse() {
         className="relative min-h-0 flex-1 cursor-crosshair touch-none overflow-hidden"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        onPointerUp={(e) => endGesture(e, false)}
-        onPointerCancel={(e) => endGesture(e, true)}
+        onPointerUp={() => endGesture(false)}
+        onPointerCancel={() => endGesture(true)}
       >
         <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
         <div className="pointer-events-none absolute left-3 top-2 flex items-center gap-gutter-xs rounded-full border border-light-outline-variant bg-light-surface-container px-gutter-sm py-gutter-xs opacity-85 dark:border-dark-outline-variant dark:bg-dark-surface-container">
