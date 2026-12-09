@@ -502,7 +502,7 @@ public class AndroidTvRemotePlugin extends Plugin {
                 result.put("voice", (negotiated & 8) != 0);
                 result.put("input", (negotiated & 2) != 0);
                 result.put("paste", false);
-                RemoteConnectionService.start(getContext());
+                RemoteConnectionService.start(getContext(), true);
                 call.resolve(result);
             } catch (Exception exception) {
                 closeRemoteSession();
