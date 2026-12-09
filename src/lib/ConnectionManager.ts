@@ -175,7 +175,7 @@ export class ConnectionManager {
       await this.activeDriver?.disconnect?.();
     } finally {
       this.activeDriver = null;
-      this.activeClient = { capabilities: NO_CAPABILITIES, sendAction: () => undefined, sendKey: () => undefined, sendText: () => undefined, movePointer: () => undefined, click: () => undefined, startVoice: async () => undefined, stopVoice: async () => undefined };
+      this.activeClient = { capabilities: NO_CAPABILITIES, sendAction: () => undefined, sendKey: () => undefined, sendText: async () => undefined, movePointer: () => undefined, click: () => undefined, startVoice: async () => undefined, stopVoice: async () => undefined };
       this.publish({ status: 'disconnected', device: null, message: 'Disconnected' });
     }
   }
