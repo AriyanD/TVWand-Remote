@@ -42,7 +42,7 @@ function RemoteScreen() {
         </div>
 
         <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden">
-          <div className="trackpad-frame h-full max-h-full aspect-video w-auto max-w-full">
+          <div className="trackpad-frame w-full max-w-full aspect-video max-h-full">
             <Padmouse />
           </div>
         </div>
