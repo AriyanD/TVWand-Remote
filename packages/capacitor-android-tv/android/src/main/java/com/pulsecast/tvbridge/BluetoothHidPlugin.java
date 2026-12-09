@@ -168,7 +168,7 @@ public class BluetoothHidPlugin extends Plugin {
                 if (proxy == null) return;
                 byte[] data = idleReport(id);
                 if (type == BluetoothHidDevice.REPORT_TYPE_INPUT && data != null) proxy.replyReport(device, type, id, data);
-                else proxy.reportError(device, BluetoothHidDevice.ERROR_RSP_INVALID_REPORT_ID);
+                else proxy.reportError(device, BluetoothHidDevice.ERROR_RSP_INVALID_RPT_ID);
             } catch (SecurityException ignored) { }
         }
 
@@ -375,12 +375,11 @@ public class BluetoothHidPlugin extends Plugin {
         try {
             Intent discoverableIntent = new Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE);
             discoverableIntent.putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 300);
-            if (getActivity() != null) {
-                getActivity().startActivity(discoverableIntent);
-            } else {
-                discoverableIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                getContext().startActivity(discoverableIntent);
-            }
+            // Capacitor Plugin.getActivity() exposes AppCompatActivity and would add an
+            // unnecessary AppCompat compile dependency to this standalone plugin module.
+            // The application context can launch the system visibility prompt with NEW_TASK.
+            discoverableIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(discoverableIntent);
             call.resolve(new JSObject().put("started", true).put("message", "Approve Bluetooth visibility, then open the TV Bluetooth menu and pair with this phone."));
         } catch (Exception exception) {
             call.reject("Could not request Bluetooth visibility: " + exception.getMessage(), "BLUETOOTH_DISCOVERABLE_FAILED");
