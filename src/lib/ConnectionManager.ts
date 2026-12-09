@@ -1,6 +1,6 @@
 import type { RemoteClient } from './remote';
 import { mockRemoteClient } from './remote';
-import type { TvDevice, TvDriver, TvProtocol, TvPairingSession } from '../drivers/types';
+import type { TvDevice, TvDriver, TvProtocol, TvPairingSession, TvTransport } from '../drivers/types';
 
 export type ConnectionStatus = 'demo' | 'disconnected' | 'discovering' | 'connecting' | 'connected';
 
@@ -94,15 +94,16 @@ export class ConnectionManager {
     await driver.completePairing(device, sessionId, code);
   }
 
-  async discover(signal?: AbortSignal): Promise<TvDevice[]> {
-    this.publish({ status: 'discovering', message: 'Searching for TVs on your network…' });
+  async discover(transport?: TvTransport, signal?: AbortSignal): Promise<TvDevice[]> {
+    const drivers = [...this.drivers.values()].filter((driver) => !transport || driver.transports.includes(transport));
+    this.publish({ status: 'discovering', message: transport === 'bluetooth' ? 'Loading paired Bluetooth devices…' : 'Searching for TVs on your network…' });
     const results = await Promise.all(
-      [...this.drivers.values()].map((driver) => driver.discover(signal).catch(() => [] as TvDevice[])),
+      drivers.map((driver) => driver.discover(signal).catch(() => [] as TvDevice[])),
     );
     const devices = results.flat();
     this.publish({
       status: this.snapshot.device ? 'connected' : 'disconnected',
-      message: devices.length ? `Found ${devices.length} device(s)` : 'No compatible TV was found',
+      message: devices.length ? `Found ${devices.length} ${transport === 'bluetooth' ? 'paired Bluetooth device(s)' : 'TV(s)'}` : transport === 'bluetooth' ? 'No paired Bluetooth TV was found' : 'No compatible TV was found',
     });
     return devices;
   }
