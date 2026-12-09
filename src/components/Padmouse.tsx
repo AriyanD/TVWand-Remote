@@ -3,6 +3,7 @@ import type { PointerEvent } from 'react';
 
 import { useFeedback, useRemote } from '../hooks/RemoteContext';
 import { cx } from '../lib/cx';
+import { MOTION_SCALES, MotionPointer, detectGravitySign, loadMotionScale, saveMotionScale } from '../lib/motionPointer';
 import { Icon } from './Icon';
 
 const DOT_SPACING = 12;
@@ -46,42 +47,44 @@ export function Padmouse() {
   const trail = useRef<Array<{ x: number; y: number; time: number }>>([]);
   const gesture = useRef({ down: false, lastX: 0, lastY: 0, startX: 0, startY: 0, startT: 0, moved: 0 });
 
-  // Use absolute phone orientation changes rather than angular velocity. This makes
-  // aiming the phone at the TV feel like a handheld air-mouse and avoids time-based jumps.
+  // Integrate gyro angular velocity through the dedicated air-mouse engine.
+  const remoteRef = useRef(remote);
+  remoteRef.current = remote;
+  const motionRef = useRef<MotionPointer | null>(null);
+  const [motionScale, setMotionScale] = useState(loadMotionScale);
+
+  useEffect(() => {
+    if (motionRef.current) motionRef.current.multiplier = motionScale;
+  }, [motionScale, motionMode]);
+
   useEffect(() => {
     if (!motionMode || !pointerSupported) return;
-    let lastBeta: number | null = null;
-    let lastGamma: number | null = null;
-    let smoothX = 0;
-    let smoothY = 0;
-    const wrapAngle = (value: number) => ((value + 180) % 360 + 360) % 360 - 180;
-    const onOrientation = (event: DeviceOrientationEvent) => {
-      if (event.beta === null || event.gamma === null) return;
-      const beta = event.beta;
-      const gamma = event.gamma;
-      if (lastBeta === null || lastGamma === null) {
-        lastBeta = beta;
-        lastGamma = gamma;
-        return;
-      }
-
-      let deltaX = wrapAngle(gamma - lastGamma);
-      let deltaY = wrapAngle(beta - lastBeta);
-      lastBeta = beta;
-      lastGamma = gamma;
-
-      // Filter sensor jitter, apply a small dead zone, and cap per-event movement.
-      if (Math.abs(deltaX) < 0.12) deltaX = 0;
-      if (Math.abs(deltaY) < 0.12) deltaY = 0;
-      smoothX = smoothX * 0.25 + deltaX * 0.75;
-      smoothY = smoothY * 0.25 + deltaY * 0.75;
-      const dx = Math.max(-26, Math.min(26, smoothX * 5.2));
-      const dy = Math.max(-22, Math.min(22, smoothY * 5.2));
-      if (Math.abs(dx) > 0.18 || Math.abs(dy) > 0.18) remote.move(dx, dy);
+    const pointer = new MotionPointer((dx, dy) => remoteRef.current.move(dx, dy), { gravitySign: detectGravitySign() });
+    pointer.multiplier = motionScale;
+    motionRef.current = pointer;
+    let gyroSeen = false;
+    const onMotion = (event: DeviceMotionEvent) => { if (pointer.handle(event)) gyroSeen = true; };
+    window.addEventListener('devicemotion', onMotion);
+    const watchdog = window.setTimeout(() => {
+      if (gyroSeen) return;
+      setMotionMode(false);
+      remoteRef.current.unsupported('Gyroscope unavailable', 'This phone did not report gyroscope data, so Motion mouse cannot work. Use the touch trackpad instead.');
+    }, 1500);
+    return () => {
+      window.clearTimeout(watchdog);
+      window.removeEventListener('devicemotion', onMotion);
+      motionRef.current = null;
     };
-    window.addEventListener('deviceorientation', onOrientation);
-    return () => window.removeEventListener('deviceorientation', onOrientation);
-  }, [motionMode, pointerSupported, remote]);
+    // motionScale is applied live without restarting the sensor or recalibrating.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [motionMode, pointerSupported]);
+
+  const stepMotionScale = (direction: 1 | -1) => {
+    const index = (MOTION_SCALES as readonly number[]).indexOf(motionScale);
+    const next = MOTION_SCALES[Math.max(0, Math.min(MOTION_SCALES.length - 1, index + direction))];
+    setMotionScale(next);
+    saveMotionScale(next);
+  };
 
   const toggleMotionMode = async () => {
     if (motionMode) {
@@ -92,16 +95,16 @@ export function Padmouse() {
       remote.unsupported('Motion mouse unavailable', POINTER_FALLBACK);
       return;
     }
-    const orientationConstructor = (window as Window & {
-      DeviceOrientationEvent?: typeof DeviceOrientationEvent & { requestPermission?: () => Promise<'granted' | 'denied'> };
-    }).DeviceOrientationEvent;
-    if (!orientationConstructor) {
-      remote.unsupported('Motion sensors unavailable', 'This phone or WebView does not expose device-orientation events. Use the touch trackpad instead.');
+    const motionConstructor = (window as Window & {
+      DeviceMotionEvent?: typeof DeviceMotionEvent & { requestPermission?: () => Promise<'granted' | 'denied'> };
+    }).DeviceMotionEvent;
+    if (!motionConstructor) {
+      remote.unsupported('Motion sensors unavailable', 'This phone or WebView does not expose motion sensors. Use the touch trackpad instead.');
       return;
     }
     try {
-      if (orientationConstructor.requestPermission) {
-        const permission = await orientationConstructor.requestPermission();
+      if (motionConstructor.requestPermission) {
+        const permission = await motionConstructor.requestPermission();
         if (permission !== 'granted') {
           remote.unsupported('Motion permission denied', 'Allow motion sensor access in the system prompt, then enable Motion mouse again.');
           return;
@@ -109,7 +112,7 @@ export function Padmouse() {
       }
       setMotionMode(true);
     } catch {
-      remote.unsupported('Motion mouse unavailable', 'The phone did not allow access to its orientation sensors. Use the touch trackpad instead.');
+      remote.unsupported('Motion mouse unavailable', 'The phone did not allow access to its motion sensors. Use the touch trackpad instead.');
     }
   };
 
@@ -209,7 +212,8 @@ export function Padmouse() {
     if ((e.target as HTMLElement).closest('button')) return;
     if (!pointerSupported) { remote.unsupported('Trackpad unavailable', POINTER_FALLBACK); return; }
     e.currentTarget.setPointerCapture(e.pointerId);
-    if (!motionMode) track(e);
+    if (motionMode) motionRef.current?.freeze();
+    else track(e);
     gesture.current = {
       down: true,
       lastX: e.clientX,
@@ -246,6 +250,7 @@ export function Padmouse() {
         if (isTap) remote.click('left');
       }
     }
+    if (g.down && motionMode) motionRef.current?.release();
     g.down = false;
   };
 
@@ -282,6 +287,13 @@ export function Padmouse() {
           <Icon name="screen_rotation" size={15} />
           {motionMode ? 'Aim · tap to click' : 'Motion mouse'}
         </button>
+        {motionMode && (
+          <div className="absolute bottom-2 right-3 z-10 inline-flex items-center overflow-hidden rounded-full border border-light-outline-variant bg-light-surface-container font-label text-label-sm text-light-on-surface-variant dark:border-dark-outline-variant dark:bg-dark-surface-container dark:text-dark-on-surface-variant">
+            <button type="button" aria-label="Lower motion sensitivity" disabled={motionScale <= MOTION_SCALES[0]} onClick={() => stepMotionScale(-1)} className="min-h-8 min-w-8 disabled:opacity-40">−</button>
+            <span className="min-w-12 text-center" aria-live="polite">×{motionScale}</span>
+            <button type="button" aria-label="Raise motion sensitivity" disabled={motionScale >= MOTION_SCALES[MOTION_SCALES.length - 1]} onClick={() => stepMotionScale(1)} className="min-h-8 min-w-8 disabled:opacity-40">+</button>
+          </div>
+        )}
       </div>
 
       {!motionMode && (
