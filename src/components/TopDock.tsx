@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { useRemote } from '../hooks/RemoteContext';
 import { IconButton } from './IconButton';
 import { Icon } from './Icon';
@@ -5,6 +6,36 @@ import { Icon } from './Icon';
 /** Navigation and TV-system shortcuts. Voice is shown only when this connection can stream phone audio. */
 export function TopDock() {
   const remote = useRemote();
+  const voiceHeld = useRef(false);
+  const voiceReady = useRef(false);
+  const voiceStart = useRef<Promise<void> | null>(null);
+
+  const handleVoiceDown = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (voiceHeld.current) return;
+    voiceHeld.current = true;
+    voiceReady.current = false;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const pending = remote.startVoice();
+    voiceStart.current = pending;
+    void pending.finally(() => {
+      voiceReady.current = true;
+      if (!voiceHeld.current) {
+        voiceReady.current = false;
+        voiceStart.current = null;
+        void remote.stopVoice();
+      }
+    });
+  };
+
+  const handleVoiceRelease = () => {
+    if (!voiceHeld.current) return;
+    voiceHeld.current = false;
+    if (voiceReady.current) {
+      voiceReady.current = false;
+      voiceStart.current = null;
+      void remote.stopVoice();
+    }
+  };
 
   return (
     <nav
@@ -20,13 +51,10 @@ export function TopDock() {
           type="button"
           aria-label="Hold to speak"
           title="Hold to speak"
-          onPointerDown={(event) => {
-            event.currentTarget.setPointerCapture(event.pointerId);
-            void remote.startVoice();
-          }}
-          onPointerUp={() => { void remote.stopVoice(); }}
-          onPointerCancel={() => { void remote.stopVoice(); }}
-          onLostPointerCapture={() => { void remote.stopVoice(); }}
+          onPointerDown={handleVoiceDown}
+          onPointerUp={handleVoiceRelease}
+          onPointerCancel={handleVoiceRelease}
+          onLostPointerCapture={handleVoiceRelease}
           onContextMenu={(event) => event.preventDefault()}
           className="flex h-10 w-full items-center justify-center rounded-md border border-light-outline-variant bg-light-primary text-light-on-primary transition-transform active:scale-95 dark:border-dark-outline-variant dark:bg-dark-primary dark:text-dark-on-primary"
         >
