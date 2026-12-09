@@ -150,8 +150,8 @@ export function TvPicker({ open, snapshot, onClose, onDisconnect }: TvPickerProp
       <section role="dialog" aria-modal="true" aria-labelledby="tv-picker-title" className="max-h-[88dvh] w-full max-w-[430px] overflow-y-auto rounded-2xl border border-light-outline-variant bg-light-surface dark:border-dark-outline-variant dark:bg-dark-surface">
         <header className="sticky top-0 z-10 flex items-center justify-between border-b border-light-outline-variant bg-light-surface p-4 dark:border-dark-outline-variant dark:bg-dark-surface">
           <div>
-            <h2 id="tv-picker-title" className="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface">Connect to a TV</h2>
-            <p className="mt-1 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Bluetooth HID is the priority option when supported; Wi-Fi remains available as an alternative.</p>
+            <h2 id="tv-picker-title" className="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface">Connect a device</h2>
+            <p className="mt-1 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Bluetooth connects to Smart TVs or computers as a keyboard and mouse; Wi-Fi remains available for supported TVs.</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="rounded-full px-3 py-2 text-light-on-surface-variant hover:bg-light-surface-container dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container">✕</button>
         </header>
