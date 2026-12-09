@@ -160,7 +160,7 @@ export const bluetoothHidDriver: TvDriver = {
       capabilities,
       sendAction: (action: RemoteAction) => { void BluetoothHidRemote.sendAction({ action }).catch(reportFailure('action')); },
       sendKey: (key: string, modifiers) => { void BluetoothHidRemote.sendKey({ key, modifiers }).catch(reportFailure('key')); },
-      sendText: (text: string) => { void BluetoothHidRemote.sendText({ text }).catch(reportFailure('text')); },
+      sendText: (text: string) => BluetoothHidRemote.sendText({ text }),
       movePointer: (dx: number, dy: number) => {
         pendingDx += dx;
         pendingDy += dy;
