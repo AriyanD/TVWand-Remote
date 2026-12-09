@@ -157,8 +157,8 @@ export function TvPicker({ open, snapshot, onClose, onDemo, onDisconnect }: TvPi
 
           {!pairing && (
             <div className="grid grid-cols-2 gap-2 rounded-xl bg-light-surface-container p-1 dark:bg-dark-surface-container" role="tablist" aria-label="Connection method">
-              <button type="button" role="tab" aria-selected={transport === 'bluetooth'} onClick={() => { setDevices([]); setTransport('bluetooth'); }} className={`rounded-lg px-3 py-3 font-label text-label-md transition-colors ${transport === 'bluetooth' ? 'bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary' : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'}`}>Bluetooth</button>
-              <button type="button" role="tab" aria-selected={transport === 'wifi'} onClick={() => { setDevices([]); setTransport('wifi'); }} className={`rounded-lg px-3 py-3 font-label text-label-md transition-colors ${transport === 'wifi' ? 'bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary' : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'}`}>Wi-Fi</button>
+              <button type="button" disabled={busy || Capacitor.getPlatform() !== 'android'} role="tab" aria-selected={transport === 'bluetooth'} onClick={() => { setDevices([]); setTransport('bluetooth'); }} className={`rounded-lg px-3 py-3 font-label text-label-md transition-colors ${transport === 'bluetooth' ? 'bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary' : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'}`}>{Capacitor.getPlatform() === 'android' ? 'Bluetooth' : 'Bluetooth (Android only)'}</button>
+              <button type="button" disabled={busy} role="tab" aria-selected={transport === 'wifi'} onClick={() => { setDevices([]); setTransport('wifi'); }} className={`rounded-lg px-3 py-3 font-label text-label-md transition-colors ${transport === 'wifi' ? 'bg-light-primary text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary' : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'}`}>Wi-Fi</button>
             </div>
           )}
 
