@@ -6,7 +6,7 @@ PulseCast keeps UI controls transport-agnostic. Protocol-specific code lives in 
 
 - [x] Typed driver contract, device model and capability-aware remote client
 - [x] Connection manager, saved-device metadata and explicit Demo mode
-- [x] TV picker UI, saved devices, manual IP entry and driver-aware errors
+- [x] TV picker UI with separate Bluetooth and Wi-Fi connection journeys, transport-filtered discovery, saved devices, Wi-Fi manual IP entry and driver-aware errors
 - [x] Android native NSD/mDNS discovery for `_androidtvremote2._tcp.`
 - [x] Android TV Remote v2 pairing on TCP 6467, persistent client identity, pinned TV certificate and TLS control channel on TCP 6466
 - [x] Protobuf varint framing, D-pad/navigation, volume, channel, media key injection and IME text entry
