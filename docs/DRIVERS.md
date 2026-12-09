@@ -38,6 +38,13 @@ npx cap sync android
 
 The local plugin is installed from `packages/capacitor-android-tv` and is auto-registered by Capacitor during sync. Open the generated project with Android Studio after sync.
 
+## Bluetooth HID troubleshooting
+
+- **Re-pair after updating the app.** The TV caches the HID report descriptor at pairing time. If the pairing predates a descriptor change (for example the mouse or system-control report), the TV keeps using the old one and ignores those reports. Remove the phone from the TV's Bluetooth list *and* the TV from Android's paired devices, then pair again.
+- `adb logcat -s PulseCastHID` shows the HID state machine: connection states, `SET_PROTOCOL` (boot vs report mode), `GET_REPORT` / `SET_REPORT` requests from the TV, and reconnect attempts.
+- The plugin keeps retrying a dropped link (1.5 s, 3 s, 6 s, 10 s, 15 s) until the user disconnects or the TV removes the pairing. The UI shows "reconnecting" during that time instead of a stale "connected".
+- Saved Bluetooth TVs reconnect without pressing *Enable Bluetooth remote mode* again; that button is only needed to make the phone discoverable for the first pairing.
+
 ## Security and platform rules
 
 - Store only non-secret TV metadata in the current saved-device store.
