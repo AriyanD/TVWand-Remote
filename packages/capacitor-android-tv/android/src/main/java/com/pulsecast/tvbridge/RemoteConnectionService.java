@@ -53,7 +53,7 @@ public final class RemoteConnectionService extends Service {
                 .build();
         }
         startForeground(NOTIFICATION_ID, notification);
-        return START_STICKY;
+        return START_NOT_STICKY;
     }
 
     @Override public void onDestroy() {
