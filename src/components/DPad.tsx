@@ -9,20 +9,20 @@ export function DPad() {
   const leftArc = {
     maskImage: 'radial-gradient(circle ' + radius + ' at 100% 50%, transparent 99%, #000 100%)',
     WebkitMaskImage: 'radial-gradient(circle ' + radius + ' at 100% 50%, transparent 99%, #000 100%)',
-    marginRight: 'calc(' + radius + ' * -1)',
+    marginRight: 'calc(0px - ' + radius + ')',
   };
   const rightArc = {
     maskImage: 'radial-gradient(circle ' + radius + ' at 0% 50%, transparent 99%, #000 100%)',
     WebkitMaskImage: 'radial-gradient(circle ' + radius + ' at 0% 50%, transparent 99%, #000 100%)',
-    marginLeft: 'calc(' + radius + ' * -1)',
+    marginLeft: 'calc(0px - ' + radius + ')',
   };
   const rockerButton = '!h-full !w-full !rounded-none !border-0 !bg-transparent text-light-on-surface hover:!bg-light-surface-container-high dark:text-dark-on-surface dark:hover:!bg-dark-surface-container-high';
 
   return (
     <section
       aria-label="Navigation, volume and channel controls"
-      className="grid w-full grid-cols-[clamp(48px,14vw,60px)_minmax(0,1fr)_var(--nav-size)_minmax(0,1fr)] items-stretch overflow-hidden rounded-lg border border-light-outline-variant bg-light-surface-container dark:border-dark-outline-variant dark:bg-dark-surface-container"
-      style={{ height: navSize, ['--nav-size' as string]: navSize }}
+      className="grid w-full items-stretch overflow-hidden rounded-lg border border-light-outline-variant bg-light-surface-container dark:border-dark-outline-variant dark:bg-dark-surface-container"
+      style={{ height: navSize, gridTemplateColumns: "clamp(48px,14vw,60px) minmax(0,1fr) " + navSize + " minmax(0,1fr)" }}
     >
       <div className="flex items-center justify-center">
         <IconButton
