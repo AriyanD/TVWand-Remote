@@ -4,7 +4,7 @@ import { IconButton } from './IconButton';
 /** Keep the navigator mathematically centred; the left half shares its space with Mute. */
 export function DPad() {
   const remote = useRemote();
-  const navSize = 'clamp(80px, min(27vw, 12dvh), 108px)';
+  const navSize = 'clamp(68px, min(27vw, 12dvh), 108px)';
   const radius = 'calc(clamp(80px, min(27vw, 12dvh), 108px) / 2)';
   const leftArc = {
     maskImage: 'radial-gradient(circle ' + radius + ' at 100% 50%, transparent 99%, #000 100%)',
