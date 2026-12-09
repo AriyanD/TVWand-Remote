@@ -127,11 +127,11 @@ export function Keyboard() {
           aria-label="Text to send to TV"
           value={textDraft}
           onChange={(event) => setTextDraft(event.target.value.slice(0, 512))}
-          placeholder={remote.capabilities.text ? 'Paste or type text (max 512 chars)…' : 'Text input unavailable'}
+          placeholder={remote.capabilities.text ? 'Paste text here to send to TV…' : 'Text input unavailable'}
           disabled={!remote.capabilities.text || sendingText}
           rows={2}
           maxLength={512}
-          className="min-h-10 min-w-0 flex-1 resize-none rounded-md border border-light-outline-variant bg-light-surface-container-highest px-2 py-1.5 font-body text-body-sm text-light-on-surface placeholder:text-light-on-surface-variant/70 focus:border-accent focus:outline-none disabled:opacity-40 dark:border-dark-outline-variant dark:bg-dark-surface-container-highest dark:text-dark-on-surface"
+          className="keyboard-paste-field min-h-10 min-w-0 flex-1 resize-none rounded-md border border-light-outline-variant bg-light-surface-container-highest px-2 py-1.5 font-body text-body-sm text-light-on-surface placeholder:text-light-on-surface-variant/60 focus:border-accent focus:outline-none disabled:opacity-40 dark:border-dark-outline-variant dark:bg-dark-surface-container-highest dark:text-dark-on-surface"
         />
         <button
           type="button"
