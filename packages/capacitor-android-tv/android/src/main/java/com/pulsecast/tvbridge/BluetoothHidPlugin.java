@@ -140,6 +140,7 @@ public class BluetoothHidPlugin extends Plugin {
                         && proxy.getConnectionState(pluggedDevice) == BluetoothProfile.STATE_CONNECTED) {
                     connectedDevice = pluggedDevice;
                     lastDevice = pluggedDevice;
+                    RemoteConnectionService.start(getContext());
                     emitConnection(pluggedDevice, BluetoothProfile.STATE_CONNECTED, false, false, null);
                 }
             } catch (SecurityException ignored) { }
@@ -160,6 +161,7 @@ public class BluetoothHidPlugin extends Plugin {
             if (state == BluetoothProfile.STATE_CONNECTED) {
                 connectedDevice = device;
                 lastDevice = device;
+                RemoteConnectionService.start(getContext());
                 // Do not reset hostProtocol here: some hosts issue SET_PROTOCOL before this callback.
                 // connectInternal()/attemptReconnect() initialize report mode before the handshake.
                 reconnectAttempts = 0;
@@ -213,6 +215,7 @@ public class BluetoothHidPlugin extends Plugin {
             if (device.equals(connectedDevice)) connectedDevice = null;
             lastDevice = null;
             mainHandler.removeCallbacks(reconnectRunnable);
+            RemoteConnectionService.stop(getContext());
             emitConnection(device, BluetoothProfile.STATE_DISCONNECTED, false, false, "unplugged");
         }
     };
@@ -779,7 +782,7 @@ public class BluetoothHidPlugin extends Plugin {
     static int consumerUsage(String action) {
         if (action == null) return 0;
         switch (action) {
-            case "back": return 0x0224;       // Consumer AC Back
+            case "back": return 0;            // Use keyboard Escape: more consistently interpreted as Back by Android TV hosts
             case "home": return 0x009A;       // Consumer Media Select Home (device home screen)
             case "forward": return 0x0225;    // Consumer AC Forward
             case "menu": return 0x0040;       // Consumer Menu
@@ -799,6 +802,7 @@ public class BluetoothHidPlugin extends Plugin {
     static int keyboardUsage(String action) {
         if (action == null) return 0;
         switch (action) {
+            case "back": return 0x29; // Keyboard Escape maps to Android TV Back more reliably than Consumer AC Back.
             case "up": return 0x52;
             case "down": return 0x51;
             case "left": return 0x50;
@@ -878,26 +882,10 @@ public class BluetoothHidPlugin extends Plugin {
         }
         connectedDevice = null;
         lastDevice = null;
+        RemoteConnectionService.stop(getContext());
         call.resolve();
     }
 
-    @Override
-    protected void handleOnDestroy() {
-        userDisconnected = true;
-        mainHandler.removeCallbacksAndMessages(null);
-        sender.shutdownNow();
-        BluetoothHidDevice proxy = hid;
-        if (proxy != null) {
-            try {
-                BluetoothDevice device = connectedDevice;
-                if (device != null) proxy.disconnect(device);
-                if (appRegistered) proxy.unregisterApp();
-                bluetoothAdapter().closeProfileProxy(BluetoothProfile.HID_DEVICE, proxy);
-            } catch (Exception ignored) { }
-        }
-        hid = null;
-        appRegistered = false;
-        connectedDevice = null;
-        super.handleOnDestroy();
-    }
+    // Do not tear down the HID profile when the Activity/WebView is backgrounded or recreated.
+    // RemoteConnectionService keeps the process in the foreground until the user disconnects.
 }
