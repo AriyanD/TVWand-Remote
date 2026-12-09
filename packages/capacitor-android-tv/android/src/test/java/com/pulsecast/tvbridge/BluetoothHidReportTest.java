@@ -57,6 +57,10 @@ public class BluetoothHidReportTest {
         assertEquals(0x00B4, BluetoothHidPlugin.consumerUsage("rewind"));
         assertEquals(0x00B3, BluetoothHidPlugin.consumerUsage("fast_forward"));
         assertEquals(0x00CF, BluetoothHidPlugin.consumerUsage("voice"));
+        assertEquals(0x0224, BluetoothHidPlugin.consumerUsage("back"));
+        assertEquals(0x0223, BluetoothHidPlugin.consumerUsage("home"));
+        assertEquals(0x0225, BluetoothHidPlugin.consumerUsage("forward"));
+        assertEquals(0x0040, BluetoothHidPlugin.consumerUsage("menu"));
     }
 
     @Test
@@ -66,9 +70,9 @@ public class BluetoothHidReportTest {
         assertEquals(0x50, BluetoothHidPlugin.keyboardUsage("left"));
         assertEquals(0x4F, BluetoothHidPlugin.keyboardUsage("right"));
         assertEquals(0x28, BluetoothHidPlugin.keyboardUsage("ok"));
-        assertEquals(0x29, BluetoothHidPlugin.keyboardUsage("back"));
-        assertEquals(0x4A, BluetoothHidPlugin.keyboardUsage("home"));
-        assertEquals(0x65, BluetoothHidPlugin.keyboardUsage("menu"));
+        assertEquals(0, BluetoothHidPlugin.keyboardUsage("back"));
+        assertEquals(0, BluetoothHidPlugin.keyboardUsage("home"));
+        assertEquals(0, BluetoothHidPlugin.keyboardUsage("menu"));
     }
 
     @Test
