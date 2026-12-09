@@ -16,7 +16,7 @@ export function StatusBar({
   onOpenSettings = () => undefined,
 }: StatusBarProps) {
   return (
-    <div className="flex items-center justify-between px-gutter-xs">
+    <div className="remote-status-bar flex items-center justify-between px-gutter-xs">
       <div className="flex items-center gap-gutter-sm">
         <span className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-light-outline-variant bg-light-surface-container-high text-light-primary dark:border-dark-outline-variant dark:bg-dark-surface-container-high dark:text-dark-primary">
           <Icon name="tv" size={16} />
