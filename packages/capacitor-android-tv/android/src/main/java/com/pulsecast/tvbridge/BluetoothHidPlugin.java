@@ -61,15 +61,17 @@ public class BluetoothHidPlugin extends Plugin {
         (byte)0x85,(byte)0x02,(byte)0x15,(byte)0x00,(byte)0x26,(byte)0xFF,(byte)0x0F,
         (byte)0x19,(byte)0x00,(byte)0x2A,(byte)0xFF,(byte)0x0F,(byte)0x75,(byte)0x10,
         (byte)0x95,(byte)0x01,(byte)0x81,(byte)0x00,(byte)0xC0,
+        // Standard three-button relative mouse: buttons, X, Y (no wheel/extended buttons).
+        // Keeping this boot-compatible layout avoids TV hosts mis-parsing a 4-byte wheel report.
         (byte)0x05,(byte)0x01,(byte)0x09,(byte)0x02,(byte)0xA1,(byte)0x01,
         (byte)0x85,(byte)0x03,(byte)0x09,(byte)0x01,(byte)0xA1,(byte)0x00,
-        (byte)0x05,(byte)0x09,(byte)0x19,(byte)0x01,(byte)0x29,(byte)0x05,
-        (byte)0x15,(byte)0x00,(byte)0x25,(byte)0x01,(byte)0x95,(byte)0x05,
+        (byte)0x05,(byte)0x09,(byte)0x19,(byte)0x01,(byte)0x29,(byte)0x03,
+        (byte)0x15,(byte)0x00,(byte)0x25,(byte)0x01,(byte)0x95,(byte)0x03,
         (byte)0x75,(byte)0x01,(byte)0x81,(byte)0x02,(byte)0x95,(byte)0x01,
-        (byte)0x75,(byte)0x03,(byte)0x81,(byte)0x03,(byte)0x05,(byte)0x01,
-        (byte)0x09,(byte)0x30,(byte)0x09,(byte)0x31,(byte)0x09,(byte)0x38,
-        (byte)0x15,(byte)0x81,(byte)0x25,(byte)0x7F,(byte)0x75,(byte)0x08,
-        (byte)0x95,(byte)0x03,(byte)0x81,(byte)0x06,(byte)0xC0,(byte)0xC0,
+        (byte)0x75,(byte)0x05,(byte)0x81,(byte)0x03,(byte)0x05,(byte)0x01,
+        (byte)0x09,(byte)0x30,(byte)0x09,(byte)0x31,(byte)0x15,(byte)0x81,
+        (byte)0x25,(byte)0x7F,(byte)0x75,(byte)0x08,(byte)0x95,(byte)0x02,
+        (byte)0x81,(byte)0x06,(byte)0xC0,(byte)0xC0,
         (byte)0x05,(byte)0x01,(byte)0x09,(byte)0x80,(byte)0xA1,(byte)0x01,
         (byte)0x85,(byte)0x04,(byte)0x09,(byte)0x81,(byte)0x15,(byte)0x00,
         (byte)0x25,(byte)0x01,(byte)0x75,(byte)0x01,(byte)0x95,(byte)0x01,
@@ -217,7 +219,7 @@ public class BluetoothHidPlugin extends Plugin {
             case 0: return new byte[8];                 // boot keyboard
             case REPORT_KEYBOARD: return new byte[8];
             case REPORT_CONSUMER: return new byte[2];
-            case REPORT_MOUSE: return new byte[4];
+            case REPORT_MOUSE: return new byte[3];
             case REPORT_SYSTEM: return new byte[1];
             default: return null;
         }
@@ -689,7 +691,7 @@ public class BluetoothHidPlugin extends Plugin {
             while (remainingX != 0 || remainingY != 0) {
                 int stepX = Math.max(-127, Math.min(127, remainingX));
                 int stepY = Math.max(-127, Math.min(127, remainingY));
-                sendPointer(0, stepX, stepY, 0);
+                sendPointer(0, stepX, stepY);
                 remainingX -= stepX;
                 remainingY -= stepY;
             }
@@ -702,17 +704,17 @@ public class BluetoothHidPlugin extends Plugin {
         String button = call.getString("button", "left");
         int mask = "right".equals(button) ? 0x02 : 0x01;
         runSend(call, "HID_POINTER_FAILED", "Could not click with the Bluetooth pointer: ", () -> {
-            sendPointer(mask, 0, 0, 0);
+            sendPointer(mask, 0, 0);
             pause(CLICK_GAP_MS);
-            sendPointer(0, 0, 0, 0);
+            sendPointer(0, 0, 0);
         });
     }
 
-    private void sendPointer(int buttons, int dx, int dy, int wheel) {
-        sendInput(REPORT_MOUSE, new byte[] {(byte) buttons, (byte) dx, (byte) dy, (byte) wheel}, "mouse");
+    private void sendPointer(int buttons, int dx, int dy) {
+        sendInput(REPORT_MOUSE, new byte[] {(byte) buttons, (byte) dx, (byte) dy}, "mouse");
     }
 
-    private int consumerUsage(String action) {
+    static int consumerUsage(String action) {
         if (action == null) return 0;
         switch (action) {
             case "volume_up": return 0x00E9;
@@ -720,7 +722,6 @@ public class BluetoothHidPlugin extends Plugin {
             case "mute": return 0x00E2;
             case "channel_up": return 0x009C;
             case "channel_down": return 0x009D;
-            case "input": return 0x01A2;
             case "voice": return 0x00CF;
             case "play_pause": return 0x00CD;
             case "rewind": return 0x00B4;
@@ -729,7 +730,7 @@ public class BluetoothHidPlugin extends Plugin {
         }
     }
 
-    private int keyboardUsage(String action) {
+    static int keyboardUsage(String action) {
         if (action == null) return 0;
         switch (action) {
             case "up": return 0x52;
