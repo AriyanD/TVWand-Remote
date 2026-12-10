@@ -97,7 +97,6 @@ export class MotionPointer {
   private gravity: Vec3 | null = null;
   private up: Vec3 = [0, 0, 1];
   private bias: Vec3 = [0, 0, 0];
-  private samples = 0;
   private warmCount = 0;
   private warmStart = 0;
   private ready = false;
@@ -130,7 +129,6 @@ export class MotionPointer {
   /** Re-learn the stationary gyro bias. Keep the phone still until calibration completes. */
   calibrate(): void {
     this.bias = [0, 0, 0];
-    this.samples = 0;
     this.warmCount = 0;
     this.ready = false;
     this.lastT = null;
@@ -172,7 +170,6 @@ export class MotionPointer {
 
     // Device-frame angular velocity: beta=X, gamma=Y, alpha=Z (degrees/second).
     const w: Vec3 = [rate.beta, rate.gamma, rate.alpha];
-    this.samples += 1;
     if (!this.ready) {
       // Learn the resting bias, but only while the phone really is still. If the user is waving the
       // phone around when the mode is switched on, start over (up to a timeout) instead of baking
