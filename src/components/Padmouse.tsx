@@ -83,7 +83,13 @@ export function Padmouse() {
   }, [motionMode, pointerSupported]);
 
   const updateMotionSettings = (next: MotionSettings) => setMotionSettings(next);
-  const recalibrateMotion = () => motionRef.current?.calibrate();
+  const recalibrateMotion = () => {
+    if (!motionMode || !motionRef.current) {
+      remote.unsupported('Enable Motion mouse first', 'Turn on Motion mouse, hold the phone still in your normal pointing position, then open settings and recalibrate.');
+      return;
+    }
+    motionRef.current.calibrate();
+  };
 
   const toggleMotionMode = async () => {
     if (motionMode) {
