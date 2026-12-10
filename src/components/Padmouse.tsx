@@ -3,8 +3,10 @@ import type { PointerEvent } from 'react';
 
 import { useFeedback, useRemote } from '../hooks/RemoteContext';
 import { cx } from '../lib/cx';
-import { MOTION_SCALES, MotionPointer, detectGravitySign, loadMotionScale, saveMotionScale } from '../lib/motionPointer';
+import { DEFAULT_MOTION_SETTINGS, MotionPointer, detectGravitySign, loadMotionSettings, saveMotionSettings } from '../lib/motionPointer';
+import type { MotionSettings } from '../lib/motionPointer';
 import { Icon } from './Icon';
+import { MotionSettingsDialog } from './MotionSettingsDialog';
 
 const DOT_SPACING = 12;
 const BASE_RADIUS = 1.05;
@@ -51,16 +53,17 @@ export function Padmouse() {
   const remoteRef = useRef(remote);
   remoteRef.current = remote;
   const motionRef = useRef<MotionPointer | null>(null);
-  const [motionScale, setMotionScale] = useState(loadMotionScale);
+  const [motionSettings, setMotionSettings] = useState<MotionSettings>(loadMotionSettings);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   useEffect(() => {
-    if (motionRef.current) motionRef.current.multiplier = motionScale;
-  }, [motionScale, motionMode]);
+    motionRef.current?.setSettings(motionSettings);
+    saveMotionSettings(motionSettings);
+  }, [motionSettings]);
 
   useEffect(() => {
     if (!motionMode || !pointerSupported) return;
-    const pointer = new MotionPointer((dx, dy) => remoteRef.current.move(dx, dy), { gravitySign: detectGravitySign() });
-    pointer.multiplier = motionScale;
+    const pointer = new MotionPointer((dx, dy) => remoteRef.current.move(dx, dy), { gravitySign: detectGravitySign() }, motionSettings);
     motionRef.current = pointer;
     let gyroSeen = false;
     const onMotion = (event: DeviceMotionEvent) => { if (pointer.handle(event)) gyroSeen = true; };
@@ -75,16 +78,12 @@ export function Padmouse() {
       window.removeEventListener('devicemotion', onMotion);
       motionRef.current = null;
     };
-    // motionScale is applied live without restarting the sensor or recalibrating.
+    // Settings are passed at sensor start and applied live through setSettings.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [motionMode, pointerSupported]);
 
-  const stepMotionScale = (direction: 1 | -1) => {
-    const index = (MOTION_SCALES as readonly number[]).indexOf(motionScale);
-    const next = MOTION_SCALES[Math.max(0, Math.min(MOTION_SCALES.length - 1, index + direction))];
-    setMotionScale(next);
-    saveMotionScale(next);
-  };
+  const updateMotionSettings = (next: MotionSettings) => setMotionSettings(next);
+  const recalibrateMotion = () => motionRef.current?.calibrate();
 
   const toggleMotionMode = async () => {
     if (motionMode) {
@@ -273,28 +272,28 @@ export function Padmouse() {
           <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Trackpad · 16:9</span>
         </div>
         <FeedbackPill />
-        <button
-          type="button"
-          aria-pressed={motionMode}
-          onClick={() => { void toggleMotionMode(); }}
-          className={cx(
-            'absolute right-3 top-2 z-10 inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 py-1 font-label text-label-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent',
-            motionMode
-              ? 'border-light-primary bg-light-primary text-light-on-primary dark:border-dark-primary dark:bg-dark-primary dark:text-dark-on-primary'
-              : 'border-light-outline-variant bg-light-surface-container text-light-on-surface-variant dark:border-dark-outline-variant dark:bg-dark-surface-container dark:text-dark-on-surface-variant',
-          )}
-        >
-          <Icon name="screen_rotation" size={15} />
-          {motionMode ? 'Aim · tap to click' : 'Motion mouse'}
-        </button>
-        {motionMode && (
-          <div className="absolute bottom-2 right-3 z-10 inline-flex items-center overflow-hidden rounded-full border border-light-outline-variant bg-light-surface-container font-label text-label-sm text-light-on-surface-variant dark:border-dark-outline-variant dark:bg-dark-surface-container dark:text-dark-on-surface-variant">
-            <button type="button" aria-label="Lower motion sensitivity" disabled={motionScale <= MOTION_SCALES[0]} onClick={() => stepMotionScale(-1)} className="min-h-8 min-w-8 disabled:opacity-40">−</button>
-            <span className="min-w-12 text-center" aria-live="polite">×{motionScale}</span>
-            <button type="button" aria-label="Raise motion sensitivity" disabled={motionScale >= MOTION_SCALES[MOTION_SCALES.length - 1]} onClick={() => stepMotionScale(1)} className="min-h-8 min-w-8 disabled:opacity-40">+</button>
-          </div>
-        )}
+        <div className="absolute right-3 top-2 z-10 flex items-center gap-1.5">
+          <button
+            type="button"
+            aria-pressed={motionMode}
+            onClick={() => { void toggleMotionMode(); }}
+            className={cx(
+              'inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 py-1 font-label text-label-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent',
+              motionMode
+                ? 'border-light-primary bg-light-primary text-light-on-primary dark:border-dark-primary dark:bg-dark-primary dark:text-dark-on-primary'
+                : 'border-light-outline-variant bg-light-surface-container text-light-on-surface-variant dark:border-dark-outline-variant dark:bg-dark-surface-container dark:text-dark-on-surface-variant',
+            )}
+          >
+            <Icon name="screen_rotation" size={15} />
+            {motionMode ? 'Aim · tap to click' : 'Motion mouse'}
+          </button>
+          <button type="button" aria-label="Motion mouse settings" title="Motion mouse settings" onClick={() => setSettingsOpen(true)} className="flex h-8 w-8 items-center justify-center rounded-full border border-light-outline-variant bg-light-surface-container text-light-on-surface-variant dark:border-dark-outline-variant dark:bg-dark-surface-container dark:text-dark-on-surface-variant">
+            <Icon name="tune" size={16} />
+          </button>
+        </div>
       </div>
+
+      <MotionSettingsDialog open={settingsOpen} settings={motionSettings} onChange={updateMotionSettings} onCalibrate={recalibrateMotion} onClose={() => setSettingsOpen(false)} />
 
       {!motionMode && (
         <div className="absolute inset-x-0 bottom-0 z-10 grid h-8 grid-cols-2 divide-x divide-light-outline-variant/70 border-t border-light-outline-variant/70 bg-light-surface-container/85 dark:divide-dark-outline-variant/70 dark:border-dark-outline-variant/70 dark:bg-dark-surface-container/85">
