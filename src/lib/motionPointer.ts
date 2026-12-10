@@ -124,7 +124,7 @@ export class MotionPointer {
     // Vertical pointer movement comes from pitch around the phone's screen-right axis.
     // Project that screen axis onto the plane perpendicular to gravity so the two
     // controls stay independent regardless of how the phone is tilted.
-    const horizontal = wx * this.up[0] + wy * this.up[1] + wz * this.up[2];
+    let horizontal = wx * this.up[0] + wy * this.up[1] + wz * this.up[2];
     const screenRight: Vec3 = this.settings.axisMode === 'landscape'
       ? [0, 1, 0]
       : [1, 0, 0];
@@ -152,7 +152,7 @@ export class MotionPointer {
       rightY /= rightLength;
       rightZ /= rightLength;
     }
-    const vertical = wx * rightX + wy * rightY + wz * rightZ;
+    let vertical = wx * rightX + wy * rightY + wz * rightZ;
 
     horizontal = softDeadZone(horizontal, this.settings.deadZone);
     vertical = softDeadZone(vertical, this.settings.deadZone);
