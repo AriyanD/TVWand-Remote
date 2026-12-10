@@ -120,39 +120,15 @@ export class MotionPointer {
     const wy = w[1] - this.bias[1];
     const wz = w[2] - this.bias[2];
 
-    // Horizontal pointer movement comes from yaw around the gravity axis.
-    // Vertical pointer movement comes from pitch around the phone's screen-right axis.
-    // Project that screen axis onto the plane perpendicular to gravity so the two
-    // controls stay independent regardless of how the phone is tilted.
+    // Keep the previously working portrait mapping: yaw follows gravity, while
+    // pitch uses the phone's X-axis with the original gravity compensation.
     let horizontal = wx * this.up[0] + wy * this.up[1] + wz * this.up[2];
-    const screenRight: Vec3 = this.settings.axisMode === 'landscape'
-      ? [0, 1, 0]
-      : [1, 0, 0];
-    const rightDotUp = screenRight[0] * this.up[0] + screenRight[1] * this.up[1] + screenRight[2] * this.up[2];
-    let rightX = screenRight[0] - this.up[0] * rightDotUp;
-    let rightY = screenRight[1] - this.up[1] * rightDotUp;
-    let rightZ = screenRight[2] - this.up[2] * rightDotUp;
-    let rightLength = Math.hypot(rightX, rightY, rightZ);
-
-    // If the selected screen axis is almost parallel to gravity (phone held sideways),
-    // use the other device axis as a stable fallback.
-    if (rightLength < 0.2) {
-      const fallback: Vec3 = this.settings.axisMode === 'landscape'
-        ? [1, 0, 0]
-        : [0, 1, 0];
-      const fallbackDot = fallback[0] * this.up[0] + fallback[1] * this.up[1] + fallback[2] * this.up[2];
-      rightX = fallback[0] - this.up[0] * fallbackDot;
-      rightY = fallback[1] - this.up[1] * fallbackDot;
-      rightZ = fallback[2] - this.up[2] * fallbackDot;
-      rightLength = Math.hypot(rightX, rightY, rightZ);
+    let vertical = wx - this.up[0] * horizontal;
+    if (this.settings.axisMode === 'landscape') {
+      const previousHorizontal = horizontal;
+      horizontal = vertical;
+      vertical = previousHorizontal;
     }
-
-    if (rightLength > 0) {
-      rightX /= rightLength;
-      rightY /= rightLength;
-      rightZ /= rightLength;
-    }
-    let vertical = wx * rightX + wy * rightY + wz * rightZ;
 
     horizontal = softDeadZone(horizontal, this.settings.deadZone);
     vertical = softDeadZone(vertical, this.settings.deadZone);
