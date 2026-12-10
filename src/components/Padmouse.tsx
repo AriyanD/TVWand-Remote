@@ -3,7 +3,7 @@ import type { PointerEvent } from 'react';
 
 import { useFeedback, useRemote } from '../hooks/RemoteContext';
 import { cx } from '../lib/cx';
-import { DEFAULT_MOTION_SETTINGS, MotionPointer, detectGravitySign, loadMotionSettings, saveMotionSettings } from '../lib/motionPointer';
+import { MotionPointer, detectGravitySign, loadMotionSettings, saveMotionSettings } from '../lib/motionPointer';
 import type { MotionSettings } from '../lib/motionPointer';
 import { Icon } from './Icon';
 import { MotionSettingsDialog } from './MotionSettingsDialog';
