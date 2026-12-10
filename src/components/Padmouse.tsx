@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PointerEvent } from 'react';
 
 import { useFeedback, useRemote } from '../hooks/RemoteContext';
@@ -82,6 +82,7 @@ export function Padmouse() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [motionMode, pointerSupported]);
 
+  const readMotionSensors = useCallback(() => motionRef.current?.diagnostics() ?? null, []);
   const updateMotionSettings = (next: MotionSettings) => setMotionSettings(next);
   const recalibrateMotion = () => {
     if (!motionMode || !motionRef.current) {
@@ -299,7 +300,7 @@ export function Padmouse() {
         </div>
       </div>
 
-      <MotionSettingsDialog open={settingsOpen} settings={motionSettings} onChange={updateMotionSettings} onCalibrate={recalibrateMotion} onClose={() => setSettingsOpen(false)} />
+      <MotionSettingsDialog open={settingsOpen} settings={motionSettings} onChange={updateMotionSettings} onCalibrate={recalibrateMotion} readSensors={readMotionSensors} onClose={() => setSettingsOpen(false)} />
 
       {!motionMode && (
         <div className="absolute inset-x-0 bottom-0 z-10 grid h-8 grid-cols-2 divide-x divide-light-outline-variant/70 border-t border-light-outline-variant/70 bg-light-surface-container/85 dark:divide-dark-outline-variant/70 dark:border-dark-outline-variant/70 dark:bg-dark-surface-container/85">
