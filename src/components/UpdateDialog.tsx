@@ -53,7 +53,7 @@ export function UpdateDialog({ open, onClose }: UpdateDialogProps) {
         headers: { Accept: 'application/vnd.github+json' },
         cache: 'no-store',
       });
-      if (!response.ok) throw new Error(response.status === 403 ? 'GitHub rate limit reached. Try again in a little while.' : 'Could not reach the update service.');
+      if (!response.ok) throw new Error(response.status === 404 ? 'The GitHub repository or its releases are private. In-app update downloads need a public release feed or a separate authenticated update service.' : response.status === 403 ? 'GitHub rate limit reached. Try again in a little while.' : 'Could not reach the update service.');
       const releases = await response.json() as ReleaseInfo[];
       const latest = releases.find((item) => !item.tag_name.includes('-') || item.prerelease) ?? null;
       if (!latest || !latest.assets?.some((asset) => asset.name.toLowerCase().endsWith('.apk'))) {
