@@ -28,7 +28,7 @@ const CURRENT_VERSION = '0.1.0';
 const RELEASES_URL = 'https://api.github.com/repos/AriyanD/Remote/releases?per_page=10';
 
 function versionParts(value: string): number[] {
-  return value.replace(/^v/i, '').split(/[.+-]/)[0].split('.').map((part) => Number.parseInt(part, 10) || 0);
+  return value.replace(/^v/i, '').split('-')[0].split('.').map((part) => Number.parseInt(part, 10) || 0);
 }
 
 function compareVersions(a: string, b: string): number {
