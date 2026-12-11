@@ -985,8 +985,9 @@ public class AndroidTvRemotePlugin extends Plugin {
     }
 
     private String safeMessage(Exception exception) {
-        String message = exception.getMessage();
-        return message == null || message.trim().isEmpty() ? exception.getClass().getSimpleName() : message;
+        // Exception messages can contain hostnames, addresses, protocol data, or other
+        // implementation details. Keep native diagnostics in local logs, not WebView errors.
+        return "Please try again.";
     }
 
     // Keep active sockets while the foreground service owns the connection; otherwise release plugin resources.
