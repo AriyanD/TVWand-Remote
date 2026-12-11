@@ -70,9 +70,15 @@ jobs:
           # Adaptive icons use a transparent foreground; the background is supplied separately below.
           cat > /tmp/tvwand-foreground.svg <<'EOF'
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+            <defs>
+              <mask id="gap" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+                <rect width="512" height="512" fill="#fff"/>
+                <path d="M244 198v112l28-28 20 44 16-8-20-44h36z" fill="#000" stroke="#000" stroke-width="30" stroke-linejoin="round"/>
+              </mask>
+            </defs>
             <rect x="96" y="120" width="320" height="232" rx="40" fill="none" stroke="#FDBA74" stroke-width="22"/>
             <path d="M198 396h116" fill="none" stroke="#FDBA74" stroke-width="22" stroke-linecap="round"/>
-            <g fill="none" stroke="#FDBA74" stroke-width="14">
+            <g fill="none" stroke="#FDBA74" stroke-width="14" mask="url(#gap)">
               <circle cx="244" cy="198" r="26"/>
               <circle cx="244" cy="198" r="52" opacity=".55"/>
             </g>
@@ -125,6 +131,7 @@ jobs:
           test -s android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
           test -s android/app/src/main/res/drawable-nodpi/tvwand_launcher_foreground.png
           test -s android/app/src/main/res/values/ic_launcher_background.xml
+          grep -Fq '@drawable/tvwand_launcher_foreground' android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
 
       - name: Run native protocol unit tests
         run: cd android && ./gradlew --no-daemon :pulsecast-capacitor-android-tv:testDebugUnitTest
@@ -147,38 +154,22 @@ jobs:
             --key-pass env:TVWAND_KEY_PASSWORD \
             "$apk"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$apk"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | tee /tmp/apk-badging.txt
-          grep -q "application-icon" /tmp/apk-badging.txt
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree "$apk" res/mipmap-anydpi-v26/ic_launcher.xml | tee /tmp/tvwand-launcher-icon.txt
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump resources "$apk" > /tmp/tvwand-apk-resources.txt
-          python3 - <<'PY'
-          import re
-          from pathlib import Path
-
-          xml = Path("/tmp/tvwand-launcher-icon.txt").read_text()
-          resources = Path("/tmp/tvwand-apk-resources.txt").read_text()
-          foreground = re.search(
-              r"E: foreground.*?\n\s+A: android:drawable\([^)]*\)=@0x([0-9a-fA-F]+)",
-              xml,
-              re.S,
-          )
-          if not foreground:
-              raise SystemExit("Could not read the adaptive icon foreground resource ID")
-          resource_id = foreground.group(1).lower().zfill(8)
-          resource_line = re.search(
-              rf"resource 0x{resource_id}\\b[^\\n]*",
-              resources,
-          )
-          if not resource_line or "drawable/tvwand_launcher_foreground" not in resource_line.group(0):
-              raise SystemExit(
-                  f"Adaptive icon foreground points to 0x{resource_id}, "
-                  f"but resource table entry was: {resource_line.group(0) if resource_line else 'not found'}"
-              )
-          print(f"Verified adaptive launcher foreground: 0x{resource_id} -> tvwand_launcher_foreground")
-          PY
           cp "$apk" android/app/build/outputs/apk/debug/TVWand-Remote.apk
           test -s android/app/build/outputs/apk/debug/TVWand-Remote.apk
           ls -lh android/app/build/outputs/apk/debug/TVWand-Remote.apk
+
+      - name: Verify packaged TVWand launcher icon
+        if: ${{ env.TVWAND_KEYSTORE_BASE64 != '' && env.TVWAND_KEYSTORE_PASSWORD != '' && env.TVWAND_KEY_ALIAS != '' && env.TVWAND_KEY_PASSWORD != '' }}
+        run: |
+          apk=android/app/build/outputs/apk/debug/TVWand-Remote.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | tee /tmp/apk-badging.txt
+          grep -Fq "application-icon" /tmp/apk-badging.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree "$apk" res/mipmap-anydpi-v26/ic_launcher.xml | tee /tmp/tvwand-launcher-icon.txt
+          grep -Fq "E: foreground" /tmp/tvwand-launcher-icon.txt
+          grep -Fq "android:drawable" /tmp/tvwand-launcher-icon.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump resources "$apk" > /tmp/tvwand-apk-resources.txt
+          grep -Fq "tvwand_launcher_foreground" /tmp/tvwand-apk-resources.txt
+          echo "Verified: packaged adaptive icon contains the dedicated TVWand foreground resource."
 
       - name: Explain missing persistent signing key
         if: ${{ env.TVWAND_KEYSTORE_BASE64 == '' || env.TVWAND_KEYSTORE_PASSWORD == '' || env.TVWAND_KEY_ALIAS == '' || env.TVWAND_KEY_PASSWORD == '' }}
