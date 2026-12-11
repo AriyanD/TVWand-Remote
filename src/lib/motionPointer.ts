@@ -134,6 +134,11 @@ export class MotionPointer {
     this.settings = { ...settings };
   }
 
+  /** True once the gyro has completed its stationary-bias warm-up. */
+  isReady(): boolean {
+    return this.ready;
+  }
+
   diagnostics(): MotionDiagnostics {
     return this.diag;
   }
