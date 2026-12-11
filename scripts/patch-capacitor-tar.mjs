@@ -30,6 +30,7 @@ if (source.includes(legacyImport) && source.includes(legacyCall)) {
 } else if (source.includes('tar_1.extract(')) {
   console.log('Capacitor CLI tar import is already compatible; no patch needed.');
 } else {
+  console.error('Unexpected Capacitor CLI template helper contents:\\n' + source);
   throw new Error(
     'Unexpected Capacitor CLI template helper contents; refusing to apply an unsafe patch.',
   );
