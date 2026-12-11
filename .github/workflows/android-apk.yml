@@ -67,8 +67,20 @@ jobs:
             cp "android/app/src/main/res/mipmap-$1/ic_launcher.png" "android/app/src/main/res/mipmap-$1/ic_launcher_round.png"
           done
           mkdir -p android/app/src/main/res/drawable-nodpi
+          # Adaptive icons use a transparent foreground; the background is supplied separately below.
+          cat > /tmp/tvwand-foreground.svg <<'EOF'
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+            <rect x="96" y="120" width="320" height="232" rx="40" fill="none" stroke="#FDBA74" stroke-width="22"/>
+            <path d="M198 396h116" fill="none" stroke="#FDBA74" stroke-width="22" stroke-linecap="round"/>
+            <g fill="none" stroke="#FDBA74" stroke-width="14">
+              <circle cx="244" cy="198" r="26"/>
+              <circle cx="244" cy="198" r="52" opacity=".55"/>
+            </g>
+            <path d="M244 198v112l28-28 20 44 16-8-20-44h36z" fill="#FFF7ED" stroke="#FFF7ED" stroke-width="8" stroke-linejoin="round"/>
+          </svg>
+          EOF
           # Unique resource name avoids collision with Capacitor's generated XML drawable.
-          rsvg-convert --width=432 --height=432 --output=android/app/src/main/res/drawable-nodpi/tvwand_launcher_foreground.png public/app-icon.svg
+          rsvg-convert --width=432 --height=432 --output=android/app/src/main/res/drawable-nodpi/tvwand_launcher_foreground.png /tmp/tvwand-foreground.svg
           mkdir -p android/app/src/main/res/mipmap-anydpi-v26
           cat > android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
