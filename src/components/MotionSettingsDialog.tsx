@@ -11,7 +11,7 @@ interface MotionSettingsDialogProps {
   onChange: (settings: MotionSettings) => void;
   onCalibrate: () => void;
   motionActive?: boolean;
-  calibrationStatus?: 'idle' | 'calibrating' | 'complete';
+  calibrationStatus?: 'idle' | 'calibrating' | 'complete' | 'failed';
   onClose: () => void;
   /** Live sensor numbers (null while Motion mouse is off). */
   readSensors?: () => MotionDiagnostics | null;
@@ -185,7 +185,9 @@ function DialogBody({ settings, onChange, onCalibrate, motionActive = false, cal
                       ? 'Calibration is sampling the gyroscope bias. Keep the phone completely still until it completes.'
                       : calibrationStatus === 'complete'
                         ? 'Calibration complete. The new stationary bias is active; you can repeat this whenever pointer drift returns.'
-                        : 'Hold the phone in your normal pointing position and keep it completely still while the sensor learns its resting bias.'}
+                        : calibrationStatus === 'failed'
+                          ? 'No stable sensor readings arrived. Keep the phone completely still and try calibrating again.'
+                          : 'Hold the phone in your normal pointing position and keep it completely still while the sensor learns its resting bias.'}
                 </p>
                 <button
                   type="button"
@@ -193,11 +195,11 @@ function DialogBody({ settings, onChange, onCalibrate, motionActive = false, cal
                   onClick={onCalibrate}
                   className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 font-label text-label-md text-light-on-surface disabled:cursor-not-allowed disabled:opacity-45 dark:text-dark-on-surface"
                 >
-                  <Icon name={calibrationStatus === 'complete' ? 'check_circle' : 'center_focus_strong'} size={18} />
-                  {calibrationStatus === 'calibrating' ? 'Calibrating…' : calibrationStatus === 'complete' ? 'Calibrated · recalibrate again' : 'Recalibrate sensor'}
+                  <Icon name={calibrationStatus === 'complete' ? 'check_circle' : calibrationStatus === 'failed' ? 'refresh' : 'center_focus_strong'} size={18} />
+                  {calibrationStatus === 'calibrating' ? 'Calibrating…' : calibrationStatus === 'complete' ? 'Calibrated · recalibrate again' : calibrationStatus === 'failed' ? 'Try calibration again' : 'Recalibrate sensor'}
                 </button>
                 <p role="status" aria-live="polite" className={'mt-2 ' + hintText}>
-                  {!motionActive ? 'Motion mouse is off.' : calibrationStatus === 'calibrating' ? 'Waiting for stable sensor samples…' : calibrationStatus === 'complete' ? 'Sensor calibration finished successfully.' : 'Ready to calibrate.'}
+                  {!motionActive ? 'Motion mouse is off.' : calibrationStatus === 'calibrating' ? 'Waiting for stable sensor samples…' : calibrationStatus === 'complete' ? 'Sensor calibration finished successfully.' : calibrationStatus === 'failed' ? 'Calibration timed out after 6 seconds.' : 'Ready to calibrate.'}
                 </p>
               </div>
               <div className={card}>
