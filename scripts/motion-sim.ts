@@ -59,3 +59,21 @@ for (const [name, motion] of cases) {
     console.log('  ' + label.padEnd(14) + ' ' + tilts.map((tilt) => { const r = run(tilt, motion, s); return tilt + '°: dx=' + String(r.dx).padStart(5) + ' dy=' + String(r.dy).padStart(5); }).join(' | '));
   }
 }
+
+
+// ---- direction fixes: swap / reverse / trim -------------------------------------------------
+console.log('\nDirection fixes (flat phone, 40°/s):  wrist swing left  |  pitch up');
+const fixes: Array<[string, Partial<MotionSettings>]> = [
+  ['default', {}],
+  ['swapAxes', { swapAxes: true }],
+  ['swapAxes + reverse H', { swapAxes: true, invertX: true }],
+  ['swapAxes + reverse V', { swapAxes: true, invertY: true }],
+  ['trim +30°', { aimRotation: 30 }],
+  ['vertical ×2', { verticalScale: 2 }],
+  ['acceleration off', { acceleration: 0 }],
+];
+for (const [label, s] of fixes) {
+  const a = run(0, wristLeft, s);
+  const b = run(0, pitchUp, s);
+  console.log(\`  \${label.padEnd(22)} left: dx=\${String(a.dx).padStart(5)} dy=\${String(a.dy).padStart(5)} | up: dx=\${String(b.dx).padStart(5)} dy=\${String(b.dy).padStart(5)}\`);
+}
