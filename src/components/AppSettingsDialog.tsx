@@ -47,6 +47,18 @@ function SettingRow({
   );
 }
 
+function SettingRange({ title, description, value, min, max, step, onChange, format }: { title: string; description: string; value: number; min: number; max: number; step: number; onChange: (value: number) => void; format: (value: number) => string }) {
+  return (
+    <div className="rounded-xl border border-light-outline-variant bg-light-surface-container/50 p-4 dark:border-dark-outline-variant dark:bg-dark-surface-container/50">
+      <div className="flex items-center justify-between gap-3">
+        <p className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">{title}</p>
+        <span className="font-label text-label-md tabular-nums text-light-primary dark:text-dark-primary">{format(value)}</span>
+      </div>
+      <p className="mt-1 font-body text-body-sm leading-5 text-light-on-surface-variant dark:text-dark-on-surface-variant">{description}</p>
+      <input aria-label={title} type="range" min={min} max={max} step={step} value={value} onChange={(event) => onChange(Number(event.currentTarget.value))} className="mt-3 w-full accent-current" />
+    </div>
+  );
+}
 export function AppSettingsDialog({ open, settings, onChange, onClose }: AppSettingsDialogProps) {
   if (!open) return null;
   return createPortal(
@@ -79,9 +91,29 @@ export function AppSettingsDialog({ open, settings, onChange, onClose }: AppSett
         <div className="flex flex-col gap-3">
           <SettingRow
             title="Automatically connect to the last TV"
-            description="When PulseCast opens, it tries to reconnect to the most recently used saved device. First-time pairing is still done manually."
+            description="When TVWand Remote opens, it tries to reconnect to the most recently used saved device. First-time pairing is still done manually."
             checked={settings.autoConnectLastDevice}
             onChange={(autoConnectLastDevice) => onChange({ autoConnectLastDevice })}
+          />
+          <SettingRange
+            title="Trackpad reach"
+            description="Increase this to reach the TV edges with a shorter finger swipe. Lower it for finer control."
+            value={settings.trackpadSensitivity}
+            min={1}
+            max={4}
+            step={0.1}
+            onChange={(trackpadSensitivity) => onChange({ trackpadSensitivity })}
+            format={(value) => value.toFixed(1) + '×'}
+          />
+          <SettingRange
+            title="Fast-swipe boost"
+            description="Fast swipes travel farther; slow finger movements stay more precise. Set to 0 for constant speed."
+            value={settings.trackpadAcceleration}
+            min={0}
+            max={2}
+            step={0.05}
+            onChange={(trackpadAcceleration) => onChange({ trackpadAcceleration })}
+            format={(value) => Math.round(value * 100) + '%'}
           />
           <SettingRow
             title="Compact keyboard while idle"
