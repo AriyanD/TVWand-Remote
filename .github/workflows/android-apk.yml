@@ -138,7 +138,32 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | tee /tmp/apk-badging.txt
           grep -q "application-icon" /tmp/apk-badging.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree "$apk" res/mipmap-anydpi-v26/ic_launcher.xml | tee /tmp/tvwand-launcher-icon.txt
-          grep -q "drawable/tvwand_launcher_foreground" /tmp/tvwand-launcher-icon.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump resources "$apk" > /tmp/tvwand-apk-resources.txt
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          xml = Path("/tmp/tvwand-launcher-icon.txt").read_text()
+          resources = Path("/tmp/tvwand-apk-resources.txt").read_text()
+          foreground = re.search(
+              r"E: foreground.*?\\n\\s+A: android:drawable\\([^)]*\\)=@0x([0-9a-fA-F]+)",
+              xml,
+              re.S,
+          )
+          if not foreground:
+              raise SystemExit("Could not read the adaptive icon foreground resource ID")
+          resource_id = foreground.group(1).lower().zfill(8)
+          expected = re.search(
+              rf"resource 0x{resource_id} drawable/tvwand_launcher_foreground(?:\\s|$)",
+              resources,
+          )
+          if not expected:
+              raise SystemExit(
+                  f"Adaptive icon foreground points to 0x{resource_id}, "
+                  "not drawable/tvwand_launcher_foreground"
+              )
+          print(f"Verified adaptive launcher foreground: 0x{resource_id} -> tvwand_launcher_foreground")
+          PY
           cp "$apk" android/app/build/outputs/apk/debug/TVWand-Remote.apk
           test -s android/app/build/outputs/apk/debug/TVWand-Remote.apk
           ls -lh android/app/build/outputs/apk/debug/TVWand-Remote.apk
