@@ -93,3 +93,14 @@ jobs:
         uses: github/codeql-action/analyze@v4
         with:
           category: "/language:${{ matrix.language }}"
+
+      # Temporary diagnostic: preserve the exact Java SARIF so persistent
+      # alerts can be traced to their current source locations.
+      - name: Upload Java CodeQL SARIF for diagnosis
+        if: always() && matrix.language == 'java-kotlin'
+        uses: actions/upload-artifact@v4
+        with:
+          name: codeql-java-kotlin-sarif
+          path: results/java.sarif
+          if-no-files-found: error
+          retention-days: 1
