@@ -61,8 +61,8 @@ jobs:
           build_file = Path("android/app/build.gradle")
           content = build_file.read_text()
           replacements = [
-              (r"(?m)^(\\s*)versionCode\\s+\\d+\\s*$", "versionCode 10000", "versionCode"),
-              (r"(?m)^(\\s*)versionName\\s+['\"][^'\"]+['\"]\\s*$", 'versionName "1.0.0"', "versionName"),
+              (r"(?m)^(\s*)versionCode\s+\d+\s*$", "versionCode 10000", "versionCode"),
+              (r"""(?m)^(\s*)versionName\s+["'][^"']+["']\s*$""", 'versionName "1.0.0"', "versionName"),
           ]
           for pattern, value, label in replacements:
               content, count = re.subn(pattern, lambda match: match.group(1) + value, content, count=1)
