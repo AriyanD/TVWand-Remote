@@ -40,7 +40,9 @@ function FeedbackPill() {
   );
 }
 
-export function Padmouse() {
+type CalibrationStatus = 'idle' | 'calibrating' | 'complete';
+
+export function Padmouse({ onUse }: { onUse?: () => void } = {}) {
   const remote = useRemote();
   const pointerSupported = remote.capabilities.pointer;
   const [motionMode, setMotionMode] = useState(false);
@@ -55,6 +57,8 @@ export function Padmouse() {
   const motionRef = useRef<MotionPointer | null>(null);
   const [motionSettings, setMotionSettings] = useState<MotionSettings>(loadMotionSettings);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [calibrationStatus, setCalibrationStatus] = useState<CalibrationStatus>('idle');
+  const calibrationPending = useRef(false);
 
   useEffect(() => {
     motionRef.current?.setSettings(motionSettings);
@@ -66,16 +70,25 @@ export function Padmouse() {
     const pointer = new MotionPointer((dx, dy) => remoteRef.current.move(dx, dy), { gravitySign: detectGravitySign() }, motionSettings);
     motionRef.current = pointer;
     let gyroSeen = false;
-    const onMotion = (event: DeviceMotionEvent) => { if (pointer.handle(event)) gyroSeen = true; };
+    const onMotion = (event: DeviceMotionEvent) => {
+      if (pointer.handle(event)) gyroSeen = true;
+      if (calibrationPending.current && pointer.isReady()) {
+        calibrationPending.current = false;
+        setCalibrationStatus('complete');
+      }
+    };
     window.addEventListener('devicemotion', onMotion);
     const watchdog = window.setTimeout(() => {
       if (gyroSeen) return;
       setMotionMode(false);
+      calibrationPending.current = false;
+      setCalibrationStatus('idle');
       remoteRef.current.unsupported('Gyroscope unavailable', 'This phone did not report gyroscope data, so Motion mouse cannot work. Use the touch trackpad instead.');
     }, 1500);
     return () => {
       window.clearTimeout(watchdog);
       window.removeEventListener('devicemotion', onMotion);
+      calibrationPending.current = false;
       motionRef.current = null;
     };
     // Settings are passed at sensor start and applied live through setSettings.
@@ -91,11 +104,15 @@ export function Padmouse() {
       remote.unsupported('Enable Motion mouse first', 'Turn on Motion mouse, hold the phone still in your normal pointing position, then open settings and recalibrate.');
       return;
     }
+    calibrationPending.current = true;
+    setCalibrationStatus('calibrating');
     motionRef.current.calibrate();
   };
 
   const toggleMotionMode = async () => {
     if (motionMode) {
+      calibrationPending.current = false;
+      setCalibrationStatus('idle');
       setMotionMode(false);
       return;
     }
@@ -189,6 +206,21 @@ export function Padmouse() {
         ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${a})`;
         ctx.fill();
       }
+      // Draw the exact last contact coordinate on top of the decorative dot lattice.
+      // The marker and pointer deltas both use the same CSS-pixel coordinate space.
+      const contact = activeTrail[activeTrail.length - 1];
+      if (contact) {
+        const opacity = Math.max(0, 1 - (now - contact.time) / TRAIL_LIFETIME_MS);
+        ctx.beginPath();
+        ctx.arc(contact.x, contact.y, 3, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 247, 237, ${opacity})`;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(contact.x, contact.y, 7, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(249, 115, 22, ${opacity})`;
+        ctx.lineWidth = 1.25;
+        ctx.stroke();
+      }
       raf = requestAnimationFrame(render);
     };
 
@@ -219,7 +251,10 @@ export function Padmouse() {
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest('button')) return;
     if (!pointerSupported) { remote.unsupported('Trackpad unavailable', POINTER_FALLBACK); return; }
+    // Pointer capture keeps reporting relative movement even when the finger leaves the pad.
+    // Do not clamp these deltas to the visual edge: captured movement remains continuous.
     e.currentTarget.setPointerCapture(e.pointerId);
+    onUse?.();
     if (motionMode) motionRef.current?.freeze();
     else track(e);
     gesture.current = {
@@ -265,7 +300,7 @@ export function Padmouse() {
   return (
     <section
       aria-label="Trackpad"
-      className={cx('relative h-full w-full aspect-video overflow-hidden rounded-lg border border-light-outline-variant bg-light-surface-container-low dark:border-dark-outline-variant dark:bg-dark-surface-container-low', !pointerSupported && 'opacity-50')}
+      className={cx('relative h-full min-h-0 w-full overflow-hidden rounded-lg border border-light-outline-variant bg-light-surface-container-low dark:border-dark-outline-variant dark:bg-dark-surface-container-low', !pointerSupported && 'opacity-50')}
     >
       <div
         ref={surfaceRef}
@@ -278,7 +313,7 @@ export function Padmouse() {
         <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
         <div className="pointer-events-none absolute left-3 top-2 flex items-center gap-gutter-xs rounded-full border border-light-outline-variant bg-light-surface-container px-gutter-sm py-gutter-xs opacity-85 dark:border-dark-outline-variant dark:bg-dark-surface-container">
           <Icon name="touch_app" size={14} className="text-light-primary dark:text-dark-primary" />
-          <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Trackpad · 16:9</span>
+          <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Trackpad</span>
         </div>
         <FeedbackPill />
         <div className="absolute right-3 top-2 z-10 flex items-center gap-1.5">
@@ -302,7 +337,7 @@ export function Padmouse() {
         </div>
       </div>
 
-      <MotionSettingsDialog open={settingsOpen} settings={motionSettings} onChange={updateMotionSettings} onCalibrate={recalibrateMotion} readSensors={readMotionSensors} readMotion={readMotion} setTvOutput={setTvOutput} onClose={() => setSettingsOpen(false)} />
+      <MotionSettingsDialog open={settingsOpen} settings={motionSettings} onChange={updateMotionSettings} onCalibrate={recalibrateMotion} motionActive={motionMode} calibrationStatus={calibrationStatus} readSensors={readMotionSensors} readMotion={readMotion} setTvOutput={setTvOutput} onClose={() => setSettingsOpen(false)} />
 
       {!motionMode && (
         <div className="absolute inset-x-0 bottom-0 z-10 grid h-8 grid-cols-2 divide-x divide-light-outline-variant/70 border-t border-light-outline-variant/70 bg-light-surface-container/85 dark:divide-dark-outline-variant/70 dark:border-dark-outline-variant/70 dark:bg-dark-surface-container/85">
