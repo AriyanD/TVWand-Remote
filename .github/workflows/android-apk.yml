@@ -229,12 +229,12 @@ jobs:
           retention-days: 30
 
       - name: Publish APK to GitHub Release
-        if: ${{ env.TVWAND_KEYSTORE_BASE64 != '' && env.TVWAND_KEYSTORE_PASSWORD != '' && env.TVWAND_KEY_ALIAS != '' && env.TVWAND_KEY_PASSWORD != '' && (startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/release/')) }}
+        if: ${{ env.TVWAND_KEYSTORE_BASE64 != '' && env.TVWAND_KEYSTORE_PASSWORD != '' && env.TVWAND_KEY_ALIAS != '' && env.TVWAND_KEY_PASSWORD != '' && startsWith(github.ref, 'refs/tags/v') }}
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.0.1' }}
+          tag_name: ${{ github.ref_name }}
           target_commitish: main
-          name: TVWand Remote ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.0.1' }}
+          name: TVWand Remote ${{ github.ref_name }}
           prerelease: false
           make_latest: true
           generate_release_notes: true
