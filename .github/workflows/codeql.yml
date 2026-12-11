@@ -96,12 +96,15 @@ jobs:
 
       # Temporary diagnostic: preserve the exact Java SARIF so persistent
       # alerts can be traced to their current source locations.
+      - name: Copy Java CodeQL SARIF into workspace
+        if: always() && matrix.language == 'java-kotlin'
+        run: cp ../results/java.sarif ./codeql-java-kotlin.sarif
+
       - name: Upload Java CodeQL SARIF for diagnosis
         if: always() && matrix.language == 'java-kotlin'
         uses: actions/upload-artifact@v4
         with:
           name: codeql-java-kotlin-sarif
-          path: ../results/java.sarif
-          # CodeQL writes SARIF one directory above GITHUB_WORKSPACE.
+          path: codeql-java-kotlin.sarif
           if-no-files-found: error
           retention-days: 1
