@@ -28,6 +28,60 @@ The app includes a touch trackpad, optional gyroscope-powered Motion mouse, on-s
   <a href="docs/DRIVERS.md"><strong>Technical documentation</strong></a>
 </p>
 
+## App preview
+
+<p align="center">
+  <img src="docs/posters/poster-1-horizontal.webp" alt="TVWand Remote overview" width="100%">
+</p>
+
+<p align="center">
+  <img src="docs/posters/poster-2-horizontal.webp" alt="TVWand Remote features and control modes" width="100%">
+</p>
+
+<p align="center">
+  <img src="docs/posters/poster-3-horizontal.webp" alt="TVWand Remote additional features" width="100%">
+</p>
+
+
+
+## 💜 Support TVWand Remote
+
+TVWand Remote is free and built in spare time. If it helps you control your TV and you would like to support further development:
+
+<div align="center" dir="ltr">
+
+<table width="100%">
+<tr>
+<td width="33%" align="center" valign="top">
+
+<b dir="ltr">USDT · TRC-20</b><br><sub dir="ltr">TRON network</sub><br>&nbsp;<br>
+<img src="docs/QR/Tron.jpg" width="220" height="220" alt="TRON donation QR"><br>&nbsp;<br>
+<sub><sub>TA1Sy5jxd1EM6tMiuAV186ginYpVCdE6TP</sub></sub>
+
+</td>
+<td width="33%" align="center" valign="top">
+
+<b dir="ltr">BNB · BEP-20</b><br><sub dir="ltr">BNB Smart Chain</sub><br>&nbsp;<br>
+<img src="docs/QR/BNB.jpg" width="220" height="220" alt="BNB Smart Chain donation QR"><br>&nbsp;<br>
+<sub><sub>0x8417CBbeafDB90Cd92105DEA44eEEb2434901b39</sub></sub>
+
+</td>
+<td width="33%" align="center" valign="top">
+
+<b dir="ltr">Rial · CoffeeBede</b><br><sub dir="ltr">Donate in rials</sub><br>&nbsp;<br>
+<a href="https://www.coffeebede.com/ariyand"><img src="docs/QR/coffeebede.png" width="220" height="220" alt="CoffeeBede donation QR"></a><br>&nbsp;<br>
+<a href="https://www.coffeebede.com/ariyand"><b dir="ltr">☕ Buy me a coffee</b></a>
+
+</td>
+</tr>
+</table>
+
+<sub dir="ltr">⚠️ Always choose the matching network in your wallet; a transfer on the wrong network can be lost.</sub>
+
+</div>
+
+Support is entirely optional. Starring the repository, reporting bugs and sharing the app also help. 💜
+
 ## What you can do
 
 - **Navigate your TV:** D-pad, OK, Back, Home, Menu and supported system shortcuts.
@@ -181,3 +235,43 @@ Do not include pairing codes, private keys, credentials or other secrets in an i
 ---
 
 <p align="center">Made for a better way to control your TV — with the phone already in your hand.</p>
+
+
+## 💜 Support TVWand Remote
+
+TVWand Remote is free and built in spare time. If it helps you control your TV and you would like to support further development:
+
+<div align="center" dir="ltr">
+
+<table width="100%">
+<tr>
+<td width="33%" align="center" valign="top">
+
+<b dir="ltr">USDT · TRC-20</b><br><sub dir="ltr">TRON network</sub><br>&nbsp;<br>
+<img src="docs/QR/Tron.jpg" width="220" height="220" alt="TRON donation QR"><br>&nbsp;<br>
+<sub><sub>TA1Sy5jxd1EM6tMiuAV186ginYpVCdE6TP</sub></sub>
+
+</td>
+<td width="33%" align="center" valign="top">
+
+<b dir="ltr">BNB · BEP-20</b><br><sub dir="ltr">BNB Smart Chain</sub><br>&nbsp;<br>
+<img src="docs/QR/BNB.jpg" width="220" height="220" alt="BNB Smart Chain donation QR"><br>&nbsp;<br>
+<sub><sub>0x8417CBbeafDB90Cd92105DEA44eEEb2434901b39</sub></sub>
+
+</td>
+<td width="33%" align="center" valign="top">
+
+<b dir="ltr">Rial · CoffeeBede</b><br><sub dir="ltr">Donate in rials</sub><br>&nbsp;<br>
+<a href="https://www.coffeebede.com/ariyand"><img src="docs/QR/coffeebede.png" width="220" height="220" alt="CoffeeBede donation QR"></a><br>&nbsp;<br>
+<a href="https://www.coffeebede.com/ariyand"><b dir="ltr">☕ Buy me a coffee</b></a>
+
+</td>
+</tr>
+</table>
+
+<sub dir="ltr">⚠️ Always choose the matching network in your wallet; a transfer on the wrong network can be lost.</sub>
+
+</div>
+
+Support is entirely optional. Starring the repository, reporting bugs and sharing the app also help. 💜
+
