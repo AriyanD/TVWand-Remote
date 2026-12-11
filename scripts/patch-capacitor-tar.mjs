@@ -71,15 +71,9 @@ patchFile(
     {
       original: `                data.put("error", errorResult);
                 Logger.debug("Sending plugin error: " + data.toString());`,
-      replacement: `                // Do not expose native exception details or arbitrary plugin error data to the WebView.
-                // Keep a stable error code for application-level handling.
-                JSObject errorDetails = new JSObject(errorResult.toString());
+      replacement: `                // Never expose native exception details or arbitrary plugin error data to the WebView.
                 PluginResult safeError = new PluginResult();
                 safeError.put("message", "Native plugin operation failed.");
-                String errorCode = errorDetails.getString("code");
-                if (errorCode != null && errorCode.matches("[A-Za-z0-9_.-]{1,64}")) {
-                    safeError.put("code", errorCode);
-                }
                 data.put("error", safeError);
                 Logger.debug("Sending sanitized plugin error response.");`,
       description: 'Capacitor native error response sanitization',
