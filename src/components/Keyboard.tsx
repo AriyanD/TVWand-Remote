@@ -74,7 +74,10 @@ const Row = ({ children, indent = false }: { children: ReactNode; indent?: boole
   <div className={cx('flex gap-gutter-xs', indent && 'px-[5%]')}>{children}</div>
 );
 
-export function Keyboard() {
+interface KeyboardProps { compactWhenIdle?: boolean; expanded?: boolean; onActivate?: () => void }
+
+export function Keyboard({ compactWhenIdle = false, expanded = false, onActivate }: KeyboardProps = {}) {
+  const compact = compactWhenIdle && !expanded;
   const remote = useRemote();
   const [layoutId, setLayoutId] = useState<LayoutId>('en');
   const [shift, setShift] = useState(true);
@@ -120,7 +123,9 @@ export function Keyboard() {
   return (
     <footer
       aria-label="Keyboard"
-      className="remote-keyboard flex shrink-0 flex-col gap-1 rounded-lg border border-light-outline-variant bg-light-surface-container p-1.5 dark:border-dark-outline-variant dark:bg-dark-surface-container"
+      onPointerDownCapture={onActivate}
+      onFocusCapture={onActivate}
+      className={cx('remote-keyboard flex shrink-0 flex-col gap-1 rounded-lg border border-light-outline-variant bg-light-surface-container p-1.5 dark:border-dark-outline-variant dark:bg-dark-surface-container', compact ? 'remote-keyboard-compact' : 'remote-keyboard-expanded')}
     >
       <div className="flex min-w-0 items-stretch gap-1.5">
         <textarea
@@ -129,7 +134,7 @@ export function Keyboard() {
           onChange={(event) => setTextDraft(event.target.value.slice(0, 512))}
           placeholder={remote.capabilities.text ? 'Paste text here to send to TV…' : 'Text input unavailable'}
           disabled={!remote.capabilities.text || sendingText}
-          rows={2}
+          rows={compact ? 1 : 2}
           maxLength={512}
           className="keyboard-paste-field min-h-10 min-w-0 flex-1 resize-none rounded-md border border-light-outline-variant bg-light-surface-container-highest px-2 py-1.5 font-body text-body-sm text-light-on-surface placeholder:text-light-on-surface-variant/60 focus:border-accent focus:outline-none disabled:opacity-40 dark:border-dark-outline-variant dark:bg-dark-surface-container-highest dark:text-dark-on-surface"
         />
