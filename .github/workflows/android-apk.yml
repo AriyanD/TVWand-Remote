@@ -50,6 +50,9 @@ jobs:
       - name: Install image tools
         run: sudo apt-get update && sudo apt-get install -y librsvg2-bin
 
+      - name: Sync Capacitor plugins
+        run: npx cap sync android
+
       - name: Generate Android launcher icons
         run: |
           for spec in "mdpi 48" "hdpi 72" "xhdpi 96" "xxhdpi 144" "xxxhdpi 192"; do
@@ -74,8 +77,15 @@ jobs:
           <resources><color name="ic_launcher_background">#111318</color></resources>
           EOF
 
-      - name: Sync Capacitor plugins
-        run: npx cap sync android
+      - name: Verify launcher icon resources
+        run: |
+          grep -q 'android:icon="@mipmap/ic_launcher"' android/app/src/main/AndroidManifest.xml
+          test -s android/app/src/main/res/mipmap-mdpi/ic_launcher.png
+          test -s android/app/src/main/res/mipmap-hdpi/ic_launcher.png
+          test -s android/app/src/main/res/mipmap-xhdpi/ic_launcher.png
+          test -s android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png
+          test -s android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          test -s android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
 
       - name: Run native protocol unit tests
         run: cd android && ./gradlew --no-daemon :pulsecast-capacitor-android-tv:testDebugUnitTest
