@@ -83,6 +83,8 @@ export function Padmouse() {
   }, [motionMode, pointerSupported]);
 
   const readMotionSensors = useCallback(() => motionRef.current?.diagnostics() ?? null, []);
+  const readMotion = useCallback(() => motionRef.current?.takeMotion() ?? null, []);
+  const setTvOutput = useCallback((enabled: boolean) => motionRef.current?.setMuted(!enabled), []);
   const updateMotionSettings = (next: MotionSettings) => setMotionSettings(next);
   const recalibrateMotion = () => {
     if (!motionMode || !motionRef.current) {
@@ -300,7 +302,7 @@ export function Padmouse() {
         </div>
       </div>
 
-      <MotionSettingsDialog open={settingsOpen} settings={motionSettings} onChange={updateMotionSettings} onCalibrate={recalibrateMotion} readSensors={readMotionSensors} onClose={() => setSettingsOpen(false)} />
+      <MotionSettingsDialog open={settingsOpen} settings={motionSettings} onChange={updateMotionSettings} onCalibrate={recalibrateMotion} readSensors={readMotionSensors} readMotion={readMotion} setTvOutput={setTvOutput} onClose={() => setSettingsOpen(false)} />
 
       {!motionMode && (
         <div className="absolute inset-x-0 bottom-0 z-10 grid h-8 grid-cols-2 divide-x divide-light-outline-variant/70 border-t border-light-outline-variant/70 bg-light-surface-container/85 dark:divide-dark-outline-variant/70 dark:border-dark-outline-variant/70 dark:bg-dark-surface-container/85">
