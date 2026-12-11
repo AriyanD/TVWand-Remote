@@ -40,7 +40,7 @@ function FeedbackPill() {
   );
 }
 
-type CalibrationStatus = 'idle' | 'calibrating' | 'complete';
+type CalibrationStatus = 'idle' | 'calibrating' | 'complete' | 'failed';
 
 export function Padmouse({ onUse }: { onUse?: () => void } = {}) {
   const remote = useRemote();
@@ -59,6 +59,7 @@ export function Padmouse({ onUse }: { onUse?: () => void } = {}) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [calibrationStatus, setCalibrationStatus] = useState<CalibrationStatus>('idle');
   const calibrationPending = useRef(false);
+  const calibrationTimer = useRef<number | undefined>(undefined);
 
   useEffect(() => {
     motionRef.current?.setSettings(motionSettings);
@@ -74,6 +75,8 @@ export function Padmouse({ onUse }: { onUse?: () => void } = {}) {
       if (pointer.handle(event)) gyroSeen = true;
       if (calibrationPending.current && pointer.isReady()) {
         calibrationPending.current = false;
+        window.clearTimeout(calibrationTimer.current);
+        calibrationTimer.current = undefined;
         setCalibrationStatus('complete');
       }
     };
@@ -82,6 +85,8 @@ export function Padmouse({ onUse }: { onUse?: () => void } = {}) {
       if (gyroSeen) return;
       setMotionMode(false);
       calibrationPending.current = false;
+      window.clearTimeout(calibrationTimer.current);
+      calibrationTimer.current = undefined;
       setCalibrationStatus('idle');
       remoteRef.current.unsupported('Gyroscope unavailable', 'This phone did not report gyroscope data, so Motion mouse cannot work. Use the touch trackpad instead.');
     }, 1500);
@@ -89,6 +94,8 @@ export function Padmouse({ onUse }: { onUse?: () => void } = {}) {
       window.clearTimeout(watchdog);
       window.removeEventListener('devicemotion', onMotion);
       calibrationPending.current = false;
+      window.clearTimeout(calibrationTimer.current);
+      calibrationTimer.current = undefined;
       motionRef.current = null;
     };
     // Settings are passed at sensor start and applied live through setSettings.
@@ -106,12 +113,21 @@ export function Padmouse({ onUse }: { onUse?: () => void } = {}) {
     }
     calibrationPending.current = true;
     setCalibrationStatus('calibrating');
+    window.clearTimeout(calibrationTimer.current);
+    calibrationTimer.current = window.setTimeout(() => {
+      if (!calibrationPending.current) return;
+      calibrationPending.current = false;
+      calibrationTimer.current = undefined;
+      setCalibrationStatus('failed');
+    }, 6000);
     motionRef.current.calibrate();
   };
 
   const toggleMotionMode = async () => {
     if (motionMode) {
       calibrationPending.current = false;
+      window.clearTimeout(calibrationTimer.current);
+      calibrationTimer.current = undefined;
       setCalibrationStatus('idle');
       setMotionMode(false);
       return;
