@@ -26,7 +26,7 @@ function RemoteScreen() {
   return (
     <>
       <div
-        className="remote-screen mx-auto flex h-[100dvh] max-h-[100dvh] w-full max-w-[430px] flex-col gap-2 overflow-hidden bg-light-surface px-page-margin dark:bg-dark-surface"
+        className={`remote-screen mx-auto flex h-[100dvh] max-h-[100dvh] w-full max-w-[430px] flex-col gap-2 overflow-hidden bg-light-surface px-page-margin dark:bg-dark-surface ${compactKeyboard ? 'keyboard-compact' : 'keyboard-expanded'}`}
         style={{
           paddingTop: 'max(8px, env(safe-area-inset-top))',
           paddingBottom: 'max(8px, env(safe-area-inset-bottom))',
