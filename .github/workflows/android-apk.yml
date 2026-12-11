@@ -146,7 +146,7 @@ jobs:
           xml = Path("/tmp/tvwand-launcher-icon.txt").read_text()
           resources = Path("/tmp/tvwand-apk-resources.txt").read_text()
           foreground = re.search(
-              r"E: foreground.*?\\n\\s+A: android:drawable\\([^)]*\\)=@0x([0-9a-fA-F]+)",
+              r"E: foreground.*?\n\s+A: android:drawable\([^)]*\)=@0x([0-9a-fA-F]+)",
               xml,
               re.S,
           )
@@ -154,7 +154,7 @@ jobs:
               raise SystemExit("Could not read the adaptive icon foreground resource ID")
           resource_id = foreground.group(1).lower().zfill(8)
           expected = re.search(
-              rf"resource 0x{resource_id} drawable/tvwand_launcher_foreground(?:\\s|$)",
+              rf"resource 0x{resource_id} drawable/tvwand_launcher_foreground(?:\s|$)",
               resources,
           )
           if not expected:
