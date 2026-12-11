@@ -57,39 +57,6 @@ button {
   min-height: 0;
 }
 
-/* Collapsed keyboard reserves only a shallow strip while keeping keys usable. */
-.remote-keyboard-compact {
-  gap: 2px;
-  padding: 3px;
-}
-
-.remote-keyboard-compact > div {
-  gap: 2px;
-}
-
-.remote-keyboard-compact .remote-keyboard-key {
-  height: 22px;
-  min-height: 0;
-  aspect-ratio: auto;
-  font-size: 0.8rem;
-}
-
-.remote-keyboard-compact .keyboard-paste-field {
-  height: 27px;
-  min-height: 27px;
-  padding-top: 2px;
-  padding-bottom: 2px;
-}
-
-.remote-screen.keyboard-compact .remote-top-dock {
-  padding-top: 3px;
-  padding-bottom: 3px;
-}
-
-.remote-screen.keyboard-compact .remote-top-dock button {
-  height: 31px;
-}
-
 .remote-keyboard {
   gap: 4px;
 }
@@ -252,3 +219,33 @@ button {
     padding-bottom: 0;
   }
 }
+
+/* Compact styling comes after the responsive defaults so it wins the cascade. */
+.remote-keyboard-compact {
+  gap: 2px;
+  padding: 3px;
+}
+
+.remote-keyboard-compact > div {
+  gap: 2px;
+}
+
+.remote-keyboard-compact .remote-keyboard-key {
+  height: 22px;
+  min-height: 0;
+  aspect-ratio: auto;
+  font-size: 0.8rem;
+}
+
+.remote-keyboard-compact .keyboard-paste-field {
+  height: 27px;
+  min-height: 27px;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
+.remote-screen.keyboard-compact .remote-top-dock {
+  padding-top: 3px;
+  padding-bottom: 3px;
+}
+
