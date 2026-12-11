@@ -10,7 +10,7 @@
   <a href="https://github.com/AriyanD/TVWand-Remote/releases/latest"><img src="https://img.shields.io/github/v/release/AriyanD/TVWand-Remote?display_name=tag&label=latest%20release" alt="Latest release" /></a>
   <a href="https://github.com/AriyanD/TVWand-Remote/actions/workflows/ci.yml"><img src="https://github.com/AriyanD/TVWand-Remote/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status" /></a>
   <a href="https://github.com/AriyanD/TVWand-Remote/actions/workflows/android-apk.yml"><img src="https://github.com/AriyanD/TVWand-Remote/actions/workflows/android-apk.yml/badge.svg?branch=main" alt="Android build status" /></a>
-  <a href="https://github.com/AriyanD/TVWand-Remote/releases/latest/download/TVWand-Remote.apk"><img src="https://img.shields.io/badge/Android-Download%20APK-3DDC84?logo=android&logoColor=white" alt="Download Android APK" /></a>
+  <a href="https://github.com/AriyanD/TVWand-Remote/releases"><img src="https://img.shields.io/badge/Android-Download%20APK-3DDC84?logo=android&logoColor=white" alt="Browse releases and download Android APK" /></a>
 </p>
 
 TVWand Remote is an Android app for controlling compatible TVs from your phone. It combines familiar remote controls with two different connection methods:
@@ -21,9 +21,7 @@ TVWand Remote is an Android app for controlling compatible TVs from your phone. 
 The app includes a touch trackpad, optional gyroscope-powered Motion mouse, on-screen keyboard, saved devices and connection recovery. Its protocol-aware interface only enables controls that the active connection reports as supported.
 
 <p align="center">
-  <a href="https://github.com/AriyanD/TVWand-Remote/releases/latest"><strong>Download the latest Android APK</strong></a>
-  ·
-  <a href="https://github.com/AriyanD/TVWand-Remote/releases"><strong>All releases</strong></a>
+  <a href="https://github.com/AriyanD/TVWand-Remote/releases"><strong>Download APK · All releases</strong></a>
   ·
   <a href="docs/DRIVERS.md"><strong>Technical documentation</strong></a>
 </p>
@@ -32,14 +30,6 @@ The app includes a touch trackpad, optional gyroscope-powered Motion mouse, on-s
 
 <p align="center">
   <img src="docs/posters/poster-1-horizontal.webp" alt="TVWand Remote overview" width="100%">
-</p>
-
-<p align="center">
-  <img src="docs/posters/poster-2-horizontal.webp" alt="TVWand Remote features and control modes" width="100%">
-</p>
-
-<p align="center">
-  <img src="docs/posters/poster-3-horizontal.webp" alt="TVWand Remote additional features" width="100%">
 </p>
 
 
@@ -92,6 +82,10 @@ Support is entirely optional. Starring the repository, reporting bugs and sharin
 - **Reconnect more easily:** save devices and optionally reconnect to the last-used TV when the app opens.
 - **Use voice input where supported:** hold the microphone control to stream phone audio during a negotiated Android TV Remote v2 voice session.
 
+<p align="center">
+  <img src="docs/posters/poster-2-horizontal.webp" alt="TVWand Remote features and control modes" width="100%">
+</p>
+
 ## Connection methods and compatibility
 
 The connection method matters: Wi-Fi Remote v2 and Bluetooth HID have different capabilities. They are not interchangeable, and no single protocol works with every television.
@@ -115,8 +109,7 @@ The connection method matters: Wi-Fi Remote v2 and Bluetooth HID have different 
 
 The current stable release is **v1.0.0**.
 
-- [Download TVWand-Remote.apk](https://github.com/AriyanD/TVWand-Remote/releases/latest/download/TVWand-Remote.apk)
-- [View release notes and older versions](https://github.com/AriyanD/TVWand-Remote/releases)
+- [Open GitHub Releases to download the latest TVWand Remote APK](https://github.com/AriyanD/TVWand-Remote/releases)
 
 Download the APK on your Android phone and install it. Android may ask you to allow installation from the browser or file manager you used to download it. Only install releases from this repository.
 
@@ -145,6 +138,10 @@ The motion settings include:
 - Calibration and live sensor diagnostics.
 
 Motion mouse only sends pointer movement when the active connection supports a pointer. It does not add pointer support to Android TV Remote v2 or to a TV protocol that lacks mouse input.
+
+<p align="center">
+  <img src="docs/posters/poster-3-horizontal.webp" alt="TVWand Remote additional features" width="100%">
+</p>
 
 ## Build from source
 
@@ -228,7 +225,7 @@ Do not include pairing codes, private keys, credentials or other secrets in an i
 
 - [GitHub repository](https://github.com/AriyanD/TVWand-Remote)
 - [Latest stable release](https://github.com/AriyanD/TVWand-Remote/releases/latest)
-- [Latest APK download](https://github.com/AriyanD/TVWand-Remote/releases/latest/download/TVWand-Remote.apk)
+- [Latest APK download](https://github.com/AriyanD/TVWand-Remote/releases)
 - [Driver architecture and troubleshooting](docs/DRIVERS.md)
 - [CI workflows](https://github.com/AriyanD/TVWand-Remote/actions)
 
