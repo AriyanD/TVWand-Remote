@@ -113,34 +113,49 @@ patchFile(
       description: 'Capacitor plugin ID and method name validation',
     },
     {
+      original: `                this.callPluginMethod(callbackId, pluginId, methodName, methodData);`,
+      replacement: `                this.callPluginMethod(requireSafeCallbackId(callbackId), pluginId, methodName, methodData);`,
+      description: 'Capacitor callback ID rebuild before plugin dispatch',
+    },
+    {
       original: '    private void legacySendResponseMessage(PluginResult data) {',
-      replacement: `    private static String requireSafeIdentifier(String value, String fieldName) {
-        if (value == null || value.isEmpty() || value.length() > 128) {
+      replacement: `    // Values that are echoed back to the WebView are rebuilt from a constant alphabet instead
+    // of being copied from the incoming message: every output character is taken from the
+    // trusted alphabet string, never from the untrusted input.
+    private static String rebuildFromAllowlist(String value, String alphabet, int maxLength, String fieldName) {
+        if (value == null || value.isEmpty() || value.length() > maxLength) {
             throw new IllegalArgumentException("Invalid Capacitor " + fieldName);
         }
-        // Rebuild the value character by character from an explicit allowlist so that
-        // nothing outside [A-Za-z0-9_$.-] can ever reach the WebView.
         StringBuilder safe = new StringBuilder(value.length());
         for (int i = 0; i < value.length(); i++) {
-            char c = value.charAt(i);
-            boolean allowed =
-                (c >= 'a' && c <= 'z') ||
-                (c >= 'A' && c <= 'Z') ||
-                (c >= '0' && c <= '9') ||
-                c == '_' ||
-                c == '$' ||
-                c == '.' ||
-                c == '-';
-            if (!allowed) {
+            int index = alphabet.indexOf(value.charAt(i));
+            if (index < 0) {
                 throw new IllegalArgumentException("Invalid Capacitor " + fieldName);
             }
-            safe.append(c);
+            safe.append(alphabet.charAt(index));
         }
         return safe.toString();
     }
 
+    private static String requireSafeIdentifier(String value, String fieldName) {
+        return rebuildFromAllowlist(
+            value,
+            "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_$.-",
+            128,
+            fieldName
+        );
+    }
+
+    private static String requireSafeCallbackId(String value) {
+        String safe = rebuildFromAllowlist(value, "0123456789-", 20, "callback ID");
+        if (!safe.matches("-1|[0-9]+")) {
+            throw new IllegalArgumentException("Invalid Capacitor callback ID");
+        }
+        return safe;
+    }
+
     private void legacySendResponseMessage(PluginResult data) {`,
-      description: 'Capacitor identifier allowlist helper',
+      description: 'Capacitor constant-alphabet allowlist helpers',
     },
   ],
   'Capacitor Android MessageHandler',
