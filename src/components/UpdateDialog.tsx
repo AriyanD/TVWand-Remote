@@ -24,8 +24,8 @@ interface ReleaseInfo {
 
 type CheckState = 'idle' | 'checking' | 'ready' | 'error';
 
-const CURRENT_VERSION = '0.1.0';
-const RELEASES_URL = 'https://api.github.com/repos/AriyanD/Remote/releases?per_page=10';
+const CURRENT_VERSION = '1.0.0';
+const RELEASES_URL = 'https://api.github.com/repos/AriyanD/TVWand-Remote/releases/latest';
 
 function versionParts(value: string): number[] {
   return value.replace(/^v/i, '').split('-')[0].split('.').map((part) => Number.parseInt(part, 10) || 0);
@@ -54,10 +54,9 @@ export function UpdateDialog({ open, onClose }: UpdateDialogProps) {
         cache: 'no-store',
       });
       if (!response.ok) throw new Error(response.status === 404 ? 'The GitHub repository or its releases are private. In-app update downloads need a public release feed or a separate authenticated update service.' : response.status === 403 ? 'GitHub rate limit reached. Try again in a little while.' : 'Could not reach the update service.');
-      const releases = await response.json() as ReleaseInfo[];
-      const latest = releases.find((item) => !item.tag_name.includes('-') || item.prerelease) ?? null;
-      if (!latest || !latest.assets?.some((asset) => asset.name.toLowerCase().endsWith('.apk'))) {
-        throw new Error('No installable APK release was found yet.');
+      const latest = await response.json() as ReleaseInfo;
+      if (!latest?.tag_name || latest.prerelease || !latest.assets?.some((asset) => asset.name.toLowerCase().endsWith('.apk'))) {
+        throw new Error('No installable stable APK release was found yet.');
       }
       setRelease(latest);
       setCheckedAt(new Date().toLocaleString());
@@ -92,7 +91,7 @@ export function UpdateDialog({ open, onClose }: UpdateDialogProps) {
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-light-primary/10 text-light-primary dark:bg-dark-primary/10 dark:text-dark-primary"><Icon name="system_update_alt" size={20} /></span>
             <div>
               <h2 id="update-title" className="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface">Software updates</h2>
-              <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Keep PulseCast Remote up to date.</p>
+              <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Keep TVWand Remote up to date.</p>
             </div>
           </div>
           <button type="button" onClick={onClose} aria-label="Close update dialog" className="flex h-9 w-9 items-center justify-center rounded-full text-light-on-surface-variant hover:bg-light-surface-container dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container"><Icon name="close" size={21} /></button>
