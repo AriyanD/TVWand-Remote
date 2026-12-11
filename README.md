@@ -1,4 +1,4 @@
-# PulseCast Remote
+# TVWand Remote
 
 A React + TypeScript + Tailwind remote-control interface packaged with Capacitor.
 
