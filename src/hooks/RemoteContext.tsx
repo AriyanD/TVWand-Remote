@@ -6,6 +6,8 @@ import { tap } from '../lib/haptics';
 import { ACTION_LABELS } from '../lib/remote';
 import type { KeyModifiers, RemoteAction, RemoteClient, RemoteCapabilities } from '../lib/remote';
 import { connectionManager } from '../lib/ConnectionManager';
+import { loadAppSettings, saveAppSettings } from '../lib/appSettings';
+import type { AppSettings } from '../lib/appSettings';
 import type { ConnectionSnapshot } from '../lib/ConnectionManager';
 
 interface Actions {
@@ -24,6 +26,8 @@ interface FeedbackState { text: string; visible: boolean }
 
 const ActionsContext = createContext<Actions | null>(null);
 const FeedbackContext = createContext<FeedbackState>({ text: 'Ready', visible: false });
+interface AppSettingsContextValue { settings: AppSettings; updateSettings: (patch: Partial<AppSettings>) => void }
+const AppSettingsContext = createContext<AppSettingsContextValue | null>(null);
 const ConnectionContext = createContext<ConnectionSnapshot>(connectionManager.getSnapshot());
 const FEEDBACK_MS = 2800;
 
@@ -56,23 +60,29 @@ export function RemoteProvider({ client, children }: { client?: RemoteClient; ch
   const [feedback, setFeedback] = useState<FeedbackState>({ text: 'Ready', visible: false });
   const [unsupportedDialog, setUnsupportedDialog] = useState<UnsupportedDialogState | null>(null);
   const [connection, setConnection] = useState(connectionManager.getSnapshot());
+  const [appSettings, setAppSettings] = useState<AppSettings>(loadAppSettings);
   const timer = useRef<number>();
 
   useEffect(() => connectionManager.subscribe(() => setConnection(connectionManager.getSnapshot())), []);
+  useEffect(() => saveAppSettings(appSettings), [appSettings]);
+
+  const updateSettings = useCallback((patch: Partial<AppSettings>) => {
+    setAppSettings((current) => ({ ...current, ...patch }));
+  }, []);
+  const appSettingsContext = useMemo(() => ({ settings: appSettings, updateSettings }), [appSettings, updateSettings]);
 
   const autoConnectAttempted = useRef(false);
   useEffect(() => {
-    if (Capacitor.getPlatform() !== 'android' || autoConnectAttempted.current) return;
-    autoConnectAttempted.current = true;
-    const lastBluetoothDevice = connectionManager.getSnapshot().savedDevices
-      .filter((device) => device.transport === 'bluetooth')
+    if (Capacitor.getPlatform() !== 'android' || !appSettings.autoConnectLastDevice || autoConnectAttempted.current) return;
+    if (connection.status !== 'disconnected') return;
+    const lastDevice = [...connection.savedDevices]
       .sort((a, b) => (b.lastConnectedAt ?? b.savedAt) - (a.lastConnectedAt ?? a.savedAt))[0];
-    if (lastBluetoothDevice) {
-      void connectionManager.connectSaved(lastBluetoothDevice.id).catch((error) => {
-        console.info('[PulseCast] Automatic Bluetooth reconnect did not complete:', error);
-      });
-    }
-  }, []);
+    if (!lastDevice) return;
+    autoConnectAttempted.current = true;
+    void connectionManager.connectSaved(lastDevice.id).catch((error) => {
+      console.info('[PulseCast] Automatic reconnect to the last TV did not complete:', error);
+    });
+  }, [appSettings.autoConnectLastDevice, connection.savedDevices, connection.status]);
 
   const show = useCallback((text: string) => {
     setFeedback({ text, visible: true });
@@ -81,12 +91,25 @@ export function RemoteProvider({ client, children }: { client?: RemoteClient; ch
   }, []);
 
   const activeClient = client ?? connectionManager.remoteClient;
+  const isConnectionReady = client !== undefined || (connection.status === 'connected' && connection.device !== null);
+  const requireConnection = (): boolean => {
+    if (isConnectionReady) return true;
+    setUnsupportedDialog({
+      title: 'No TV connected',
+      message: 'Connect to a TV first, then use the remote controls. Open the connection button at the top to select or reconnect a device.',
+    });
+    return false;
+  };
   const supports = (capability: keyof RemoteCapabilities): boolean => activeClient.capabilities[capability];
 
   const actions = useMemo<Actions>(() => ({
     capabilities: activeClient.capabilities,
-    unsupported: (title, message) => setUnsupportedDialog({ title, message }),
+    unsupported: (title, message) => {
+      if (!requireConnection()) return;
+      setUnsupportedDialog({ title, message });
+    },
     action: (action) => {
+      if (!requireConnection()) return;
       const capability = ACTION_CAPABILITY[action];
       if (!supports(capability)) {
         setUnsupportedDialog({ title: `${ACTION_LABELS[action]} unavailable`, message: capabilityFallback(capability) });
@@ -97,27 +120,31 @@ export function RemoteProvider({ client, children }: { client?: RemoteClient; ch
       show(ACTION_LABELS[action]);
     },
     key: (key, label, modifiers) => {
+      if (!requireConnection()) return;
       if (!supports('text')) { setUnsupportedDialog({ title: 'Text input unavailable', message: capabilityFallback('text') }); return; }
       activeClient.sendKey(key, modifiers);
       tap();
       show(`Key: ${modifiers?.ctrl ? 'Ctrl+' : ''}${label ?? key}`);
     },
     startVoice: async () => {
+      if (!requireConnection()) return;
       if (!supports('voice')) { setUnsupportedDialog({ title: 'Voice search unavailable', message: 'This TV connection cannot stream microphone audio. Connect using Android TV Remote v2 on a supported Android TV / Google TV device.' }); return; }
       try { await activeClient.startVoice(); show('Listening… release the microphone button to finish'); }
       catch (error) { setUnsupportedDialog({ title: 'Could not start voice search', message: error instanceof Error ? error.message : 'Check microphone permission and try again.' }); }
     },
-    stopVoice: async () => { if (supports('voice')) { try { await activeClient.stopVoice(); } catch { show('Voice session ended'); } } },
+    stopVoice: async () => { if (requireConnection() && supports('voice')) { try { await activeClient.stopVoice(); } catch { show('Voice session ended'); } } },
     click: (button) => {
+      if (!requireConnection()) return;
       if (!supports('pointer')) { setUnsupportedDialog({ title: 'Pointer control unavailable', message: capabilityFallback('pointer') }); return; }
       activeClient.click(button);
       tap();
       show(button === 'left' ? 'Left Click' : 'Right Click');
     },
     move: (dx, dy) => {
-      if (supports('pointer')) activeClient.movePointer(dx, dy);
+      if (isConnectionReady && supports('pointer')) activeClient.movePointer(dx, dy);
     },
     sendText: async (value) => {
+      if (!requireConnection()) throw new Error('No TV is connected.');
       if (!supports('text')) { setUnsupportedDialog({ title: 'Text input unavailable', message: capabilityFallback('text') }); throw new Error('Text input is not supported by this connection.'); }
       if (!value) return;
       try {
@@ -130,9 +157,10 @@ export function RemoteProvider({ client, children }: { client?: RemoteClient; ch
         throw error;
       }
     },
-  }), [activeClient, connection.status, show]);
+  }), [activeClient, client, connection.status, connection.device, show]);
 
   return (
+    <AppSettingsContext.Provider value={appSettingsContext}>
     <ActionsContext.Provider value={actions}>
       <ConnectionContext.Provider value={connection}>
         <FeedbackContext.Provider value={feedback}>
@@ -149,6 +177,7 @@ export function RemoteProvider({ client, children }: { client?: RemoteClient; ch
         </FeedbackContext.Provider>
       </ConnectionContext.Provider>
     </ActionsContext.Provider>
+    </AppSettingsContext.Provider>
   );
 }
 
@@ -164,4 +193,10 @@ export function useFeedback(): FeedbackState {
 
 export function useConnection(): ConnectionSnapshot {
   return useContext(ConnectionContext);
+}
+
+export function useAppSettings(): AppSettingsContextValue {
+  const context = useContext(AppSettingsContext);
+  if (!context) throw new Error('useAppSettings must be used inside <RemoteProvider>');
+  return context;
 }
