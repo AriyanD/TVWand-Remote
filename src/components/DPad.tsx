@@ -86,11 +86,11 @@ const SIDE_BUTTON =
 const ARROW_BUTTON =
   '!rounded-full !border-0 !bg-transparent hover:!bg-light-surface-container-highest dark:hover:!bg-dark-surface-container-highest';
 
-export function DPad() {
+export function DPad({ compact = false }: { compact?: boolean }) {
   const remote = useRemote();
 
   const sectionStyle = {
-    '--d': 'clamp(96px, min(34vw, 17dvh), 136px)',
+    '--d': compact ? 'clamp(84px, min(30vw, 14dvh), 118px)' : 'clamp(96px, min(34vw, 17dvh), 136px)',
     gridTemplateColumns: 'minmax(0,1fr) var(--d) minmax(0,1fr)',
   } as CSSProperties;
 
