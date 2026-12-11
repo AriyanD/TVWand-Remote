@@ -1,9 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect x="96" y="120" width="320" height="232" rx="40" fill="none" stroke="#C65A12" stroke-width="22"/>
-  <path d="M198 396h116" fill="none" stroke="#C65A12" stroke-width="22" stroke-linecap="round"/>
-  <g fill="none" stroke="#C65A12" stroke-width="14">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="PulseCast">
+  <defs>
+    <mask id="gap" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="#fff"/>
+      <path d="M244 198v112l28-28 20 44 16-8-20-44h36z" fill="#000" stroke="#000" stroke-width="30" stroke-linejoin="round"/>
+    </mask>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="#1C1410"/>
+  <rect x="96" y="120" width="320" height="232" rx="40" fill="none" stroke="#FDBA74" stroke-width="22"/>
+  <path d="M198 396h116" fill="none" stroke="#FDBA74" stroke-width="22" stroke-linecap="round"/>
+  <g fill="none" stroke="#FDBA74" stroke-width="14" mask="url(#gap)">
     <circle cx="244" cy="198" r="26"/>
     <circle cx="244" cy="198" r="52" opacity=".55"/>
   </g>
-  <path d="M244 198v112l28-28 20 44 16-8-20-44h36z" fill="#C65A12" stroke="#C65A12" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M244 198v112l28-28 20 44 16-8-20-44h36z" fill="#FFF7ED" stroke="#FFF7ED" stroke-width="8" stroke-linejoin="round"/>
 </svg>
