@@ -9,6 +9,7 @@ interface StatusBarProps {
   tvName?: string;
   connectionLabel?: string;
   connected?: boolean;
+  onOpenConnection?: () => void;
   onOpenSettings?: () => void;
 }
 
@@ -16,6 +17,7 @@ export function StatusBar({
   tvName = 'Demo mode',
   connectionLabel = 'Not connected to a TV',
   connected = false,
+  onOpenConnection = () => undefined,
   onOpenSettings = () => undefined,
 }: StatusBarProps) {
   const [donateOpen, setDonateOpen] = useState(false);
@@ -40,10 +42,11 @@ export function StatusBar({
           <button type="button" aria-label="Donate" title="Donate" onClick={() => setDonateOpen(true)} className="flex h-10 min-w-[68px] shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md border border-pink-500/30 bg-pink-500/10 px-2 text-pink-600 transition-colors hover:bg-pink-500/20 active:scale-95 dark:text-pink-300">
             <Icon name="favorite" size={15} /><span className="font-label text-[10px] leading-none">Donate</span>
           </button>
-          <button type="button" aria-label="Check for updates" title="Check for updates" onClick={() => setUpdateOpen(true)} className="flex h-10 min-w-[82px] shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md border border-light-primary/30 bg-light-primary/10 px-2 text-light-primary transition-colors hover:bg-light-primary/20 active:scale-95 dark:border-dark-primary/30 dark:bg-dark-primary/10 dark:text-dark-primary">
-            <Icon name="download" size={17} /><span className="font-label text-[10px] leading-none">Update</span>
+          <button type="button" aria-label="Check for updates" title="Check for updates" onClick={() => setUpdateOpen(true)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-light-primary/30 bg-light-primary/10 text-light-primary transition-colors hover:bg-light-primary/20 active:scale-95 dark:border-dark-primary/30 dark:bg-dark-primary/10 dark:text-dark-primary">
+            <Icon name="download" size={18} />
           </button>
-          <IconButton icon="cast_connected" iconSize={18} label="TV connection settings" onPress={onOpenSettings} className="h-10 w-10 shrink-0" />
+          <IconButton icon="cast_connected" iconSize={18} label="Connect to a TV" onPress={onOpenConnection} className="h-10 w-10 shrink-0" />
+          <IconButton icon="settings" iconSize={18} label="App settings" onPress={onOpenSettings} className="h-10 w-10 shrink-0" />
         </div>
       </div>
       <DonateDialog open={donateOpen} onClose={() => setDonateOpen(false)} />
