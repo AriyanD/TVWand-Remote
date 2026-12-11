@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { DPad } from './components/DPad';
 import { Keyboard } from './components/Keyboard';
 import { MediaControls } from './components/MediaControls';
@@ -6,13 +6,22 @@ import { Padmouse } from './components/Padmouse';
 import { StatusBar } from './components/StatusBar';
 import { TopDock } from './components/TopDock';
 import { TvPicker } from './components/TvPicker';
-import { RemoteProvider, useConnection } from './hooks/RemoteContext';
+import { AppSettingsDialog } from './components/AppSettingsDialog';
+import { RemoteProvider, useAppSettings, useConnection } from './hooks/RemoteContext';
 import { connectionManager } from './lib/ConnectionManager';
 import './drivers/register';
  
 function RemoteScreen() {
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [keyboardExpanded, setKeyboardExpanded] = useState(false);
   const connection = useConnection();
+  const { settings, updateSettings } = useAppSettings();
+  const compactKeyboard = settings.compactKeyboardWhenIdle && !keyboardExpanded;
+  const handleSettingsChange = useCallback((patch: Partial<typeof settings>) => {
+    updateSettings(patch);
+    if (patch.compactKeyboardWhenIdle === true) setKeyboardExpanded(false);
+  }, [updateSettings]);
 
   return (
     <>
@@ -28,27 +37,39 @@ function RemoteScreen() {
             tvName={connection.device?.name ?? 'No device connected'}
             connectionLabel={connection.message}
             connected={connection.status === 'connected'}
-            onOpenSettings={() => setPickerOpen(true)}
+            onOpenConnection={() => setPickerOpen(true)}
+            onOpenSettings={() => setSettingsOpen(true)}
           />
           <TopDock />
         </header>
 
         <div className="shrink-0">
-          <DPad />
+          <DPad compact={compactKeyboard} />
         </div>
 
         <div className="shrink-0">
           <MediaControls />
         </div>
 
-        <div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden">
-          <div className="trackpad-frame w-full max-w-full aspect-video max-h-full">
-            <Padmouse />
+        <div className="trackpad-region flex min-h-0 flex-1 overflow-hidden">
+          <div className="trackpad-frame min-h-0 w-full flex-1">
+            <Padmouse onUse={() => { if (settings.compactKeyboardWhenIdle) setKeyboardExpanded(false); }} />
           </div>
         </div>
 
-        <Keyboard />
+        <Keyboard
+          compactWhenIdle={settings.compactKeyboardWhenIdle}
+          expanded={keyboardExpanded}
+          onActivate={() => { if (settings.compactKeyboardWhenIdle) setKeyboardExpanded(true); }}
+        />
       </div>
+
+      <AppSettingsDialog
+        open={settingsOpen}
+        settings={settings}
+        onChange={handleSettingsChange}
+        onClose={() => setSettingsOpen(false)}
+      />
 
       <TvPicker
         open={pickerOpen}
