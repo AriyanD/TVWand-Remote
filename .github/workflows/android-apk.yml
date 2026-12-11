@@ -165,14 +165,14 @@ jobs:
           if not foreground:
               raise SystemExit("Could not read the adaptive icon foreground resource ID")
           resource_id = foreground.group(1).lower().zfill(8)
-          expected = re.search(
-              rf"resource 0x{resource_id} drawable/tvwand_launcher_foreground(?:\s|$)",
+          resource_line = re.search(
+              rf"resource 0x{resource_id}\\b[^\\n]*",
               resources,
           )
-          if not expected:
+          if not resource_line or "drawable/tvwand_launcher_foreground" not in resource_line.group(0):
               raise SystemExit(
                   f"Adaptive icon foreground points to 0x{resource_id}, "
-                  "not drawable/tvwand_launcher_foreground"
+                  f"but resource table entry was: {resource_line.group(0) if resource_line else 'not found'}"
               )
           print(f"Verified adaptive launcher foreground: 0x{resource_id} -> tvwand_launcher_foreground")
           PY
