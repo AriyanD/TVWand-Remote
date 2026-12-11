@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { useHoldRepeat } from '../hooks/useHoldRepeat';
-import { useRemote } from '../hooks/RemoteContext';
+import { useConnection, useRemote } from '../hooks/RemoteContext';
 import { cx } from '../lib/cx';
 import { LAYOUTS, LAYOUT_ORDER, SYMBOL_ROWS } from '../lib/layouts';
 import type { LayoutId } from '../lib/layouts';
@@ -11,7 +11,7 @@ import { Icon } from './Icon';
 type KeyVariant = 'key' | 'modifier' | 'active' | 'primary';
 
 const KEY_BASE =
-  'remote-keyboard-key flex h-10 min-w-0 items-center justify-center rounded-sm transition-all duration-150 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent';
+  'remote-keyboard-key aspect-square flex h-10 min-w-0 items-center justify-center rounded-sm transition-all duration-150 active:scale-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent';
 
 const KEY_VARIANTS: Record<KeyVariant, string> = {
   key: 'bg-light-surface-container-highest text-light-on-surface dark:bg-dark-surface-container-highest dark:text-dark-on-surface',
@@ -74,8 +74,13 @@ const Row = ({ children, indent = false }: { children: ReactNode; indent?: boole
   <div className={cx('flex gap-gutter-xs', indent && 'px-[5%]')}>{children}</div>
 );
 
-export function Keyboard() {
+interface KeyboardProps { compactWhenIdle?: boolean; expanded?: boolean; onActivate?: () => void }
+
+export function Keyboard({ compactWhenIdle = false, expanded = false, onActivate }: KeyboardProps = {}) {
+  const compact = compactWhenIdle && !expanded;
   const remote = useRemote();
+  const connection = useConnection();
+  const connected = connection.status === 'connected';
   const [layoutId, setLayoutId] = useState<LayoutId>('en');
   const [shift, setShift] = useState(true);
   const [ctrl, setCtrl] = useState(false);
@@ -120,23 +125,25 @@ export function Keyboard() {
   return (
     <footer
       aria-label="Keyboard"
-      className="remote-keyboard flex shrink-0 flex-col gap-1 rounded-lg border border-light-outline-variant bg-light-surface-container p-1.5 dark:border-dark-outline-variant dark:bg-dark-surface-container"
+      onPointerDownCapture={onActivate}
+      onFocusCapture={onActivate}
+      className={cx('remote-keyboard flex shrink-0 flex-col gap-1 rounded-lg border border-light-outline-variant bg-light-surface-container p-1.5 dark:border-dark-outline-variant dark:bg-dark-surface-container', compact ? 'remote-keyboard-compact' : 'remote-keyboard-expanded')}
     >
       <div className="flex min-w-0 items-stretch gap-1.5">
         <textarea
           aria-label="Text to send to TV"
           value={textDraft}
           onChange={(event) => setTextDraft(event.target.value.slice(0, 512))}
-          placeholder={remote.capabilities.text ? 'Paste or type text (max 512 chars)…' : 'Text input unavailable'}
-          disabled={!remote.capabilities.text || sendingText}
-          rows={2}
+          placeholder={!connected ? 'Connect to a TV to send text…' : remote.capabilities.text ? 'Paste text here to send to TV…' : 'Text input unavailable'}
+          disabled={(connected && !remote.capabilities.text) || sendingText}
+          rows={compact ? 1 : 2}
           maxLength={512}
-          className="min-h-10 min-w-0 flex-1 resize-none rounded-md border border-light-outline-variant bg-light-surface-container-highest px-2 py-1.5 font-body text-body-sm text-light-on-surface placeholder:text-light-on-surface-variant/70 focus:border-accent focus:outline-none disabled:opacity-40 dark:border-dark-outline-variant dark:bg-dark-surface-container-highest dark:text-dark-on-surface"
+          className="keyboard-paste-field min-h-10 min-w-0 flex-1 resize-none rounded-md border border-light-outline-variant bg-light-surface-container-highest px-2 py-1.5 font-body text-body-sm text-light-on-surface placeholder:text-light-on-surface-variant/60 focus:border-accent focus:outline-none disabled:opacity-40 dark:border-dark-outline-variant dark:bg-dark-surface-container-highest dark:text-dark-on-surface"
         />
         <button
           type="button"
           onClick={() => void submitText()}
-          disabled={!remote.capabilities.text || !textDraft.length || sendingText}
+          disabled={(connected && !remote.capabilities.text) || !textDraft.length || sendingText}
           className="min-w-[58px] rounded-md bg-light-primary px-2 font-label text-label-sm text-light-on-primary disabled:cursor-not-allowed disabled:opacity-40 dark:bg-dark-primary dark:text-dark-on-primary"
           aria-label="Send text to TV"
         >

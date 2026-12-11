@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PointerEvent } from 'react';
 
-import { useFeedback, useRemote } from '../hooks/RemoteContext';
+import { useAppSettings, useFeedback, useRemote } from '../hooks/RemoteContext';
 import { cx } from '../lib/cx';
+import { MotionPointer, detectGravitySign, loadMotionSettings, saveMotionSettings } from '../lib/motionPointer';
+import type { MotionSettings } from '../lib/motionPointer';
 import { Icon } from './Icon';
+import { MotionSettingsDialog } from './MotionSettingsDialog';
 
 const DOT_SPACING = 12;
 const BASE_RADIUS = 1.05;
@@ -11,7 +14,6 @@ const MAX_RADIUS = 3.3;
 const EFFECT_RADIUS = 42;
 const BASE_COLOR = { r: 156, g: 163, b: 175, a: 0.3 };
 const ACTIVE_COLOR = { r: 249, g: 115, b: 22, a: 0.95 };
-const SENSITIVITY = 1.6;
 const TAP_MAX_MS = 220;
 const TAP_MAX_DISTANCE = 6;
 const TRAIL_LIFETIME_MS = 680;
@@ -28,7 +30,7 @@ function FeedbackPill() {
   return (
     <div
       className={cx(
-        'pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-light-primary px-gutter-sm py-gutter-xs text-light-on-primary transition-opacity duration-300 dark:bg-dark-primary dark:text-dark-on-primary',
+        'pointer-events-none absolute bottom-11 left-1/2 -translate-x-1/2 rounded-full bg-light-primary px-gutter-sm py-gutter-xs text-light-on-primary transition-opacity duration-300 dark:bg-dark-primary dark:text-dark-on-primary',
         visible ? 'opacity-100' : 'opacity-0',
       )}
     >
@@ -37,42 +39,96 @@ function FeedbackPill() {
   );
 }
 
-export function Padmouse() {
+type CalibrationStatus = 'idle' | 'calibrating' | 'complete' | 'failed';
+
+export function Padmouse({ onUse }: { onUse?: () => void } = {}) {
   const remote = useRemote();
+  const { settings: appSettings } = useAppSettings();
   const pointerSupported = remote.capabilities.pointer;
   const [motionMode, setMotionMode] = useState(false);
   const surfaceRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const trail = useRef<Array<{ x: number; y: number; time: number }>>([]);
-  const gesture = useRef({ down: false, lastX: 0, lastY: 0, startX: 0, startY: 0, startT: 0, moved: 0 });
+  const gesture = useRef({ down: false, lastX: 0, lastY: 0, lastMoveAt: 0, startX: 0, startY: 0, startT: 0, moved: 0 });
 
-  // Gyroscope rates are integrated into relative mouse deltas. The toggle is opt-in so
-  // the phone never moves the TV pointer unexpectedly while the user is using touch.
+  // Integrate gyro angular velocity through the dedicated air-mouse engine.
+  const remoteRef = useRef(remote);
+  remoteRef.current = remote;
+  const motionRef = useRef<MotionPointer | null>(null);
+  const [motionSettings, setMotionSettings] = useState<MotionSettings>(loadMotionSettings);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [calibrationStatus, setCalibrationStatus] = useState<CalibrationStatus>('idle');
+  const calibrationPending = useRef(false);
+  const calibrationTimer = useRef<number | undefined>(undefined);
+
+  useEffect(() => {
+    motionRef.current?.setSettings(motionSettings);
+    saveMotionSettings(motionSettings);
+  }, [motionSettings]);
+
   useEffect(() => {
     if (!motionMode || !pointerSupported) return;
-    let lastTimestamp = 0;
+    const pointer = new MotionPointer((dx, dy) => remoteRef.current.move(dx, dy), { gravitySign: detectGravitySign() }, motionSettings);
+    motionRef.current = pointer;
+    let gyroSeen = false;
     const onMotion = (event: DeviceMotionEvent) => {
-      const rate = event.rotationRate;
-      if (!rate) return;
-      const timestamp = event.timeStamp || performance.now();
-      const elapsed = lastTimestamp ? Math.min((timestamp - lastTimestamp) / 1000, 0.05) : 0;
-      lastTimestamp = timestamp;
-      if (elapsed <= 0) return;
-
-      // In portrait, gamma is the left/right yaw and beta is the up/down pitch.
-      // Ignore tiny sensor noise and cap each update to avoid sudden pointer jumps.
-      const rawX = rate.gamma ?? 0;
-      const rawY = rate.beta ?? 0;
-      const dx = Math.abs(rawX) < 1.2 ? 0 : Math.max(-28, Math.min(28, -rawX * elapsed * 8));
-      const dy = Math.abs(rawY) < 1.2 ? 0 : Math.max(-28, Math.min(28, rawY * elapsed * 8));
-      if (dx || dy) remote.move(dx, dy);
+      if (pointer.handle(event)) gyroSeen = true;
+      if (calibrationPending.current && pointer.isReady()) {
+        calibrationPending.current = false;
+        window.clearTimeout(calibrationTimer.current);
+        calibrationTimer.current = undefined;
+        setCalibrationStatus('complete');
+      }
     };
     window.addEventListener('devicemotion', onMotion);
-    return () => window.removeEventListener('devicemotion', onMotion);
-  }, [motionMode, pointerSupported, remote]);
+    const watchdog = window.setTimeout(() => {
+      if (gyroSeen) return;
+      setMotionMode(false);
+      calibrationPending.current = false;
+      window.clearTimeout(calibrationTimer.current);
+      calibrationTimer.current = undefined;
+      setCalibrationStatus('idle');
+      remoteRef.current.unsupported('Gyroscope unavailable', 'This phone did not report gyroscope data, so Motion mouse cannot work. Use the touch trackpad instead.');
+    }, 1500);
+    return () => {
+      window.clearTimeout(watchdog);
+      window.removeEventListener('devicemotion', onMotion);
+      calibrationPending.current = false;
+      window.clearTimeout(calibrationTimer.current);
+      calibrationTimer.current = undefined;
+      motionRef.current = null;
+    };
+    // Settings are passed at sensor start and applied live through setSettings.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [motionMode, pointerSupported]);
+
+  const readMotionSensors = useCallback(() => motionRef.current?.diagnostics() ?? null, []);
+  const readMotion = useCallback(() => motionRef.current?.takeMotion() ?? null, []);
+  const setTvOutput = useCallback((enabled: boolean) => motionRef.current?.setMuted(!enabled), []);
+  const updateMotionSettings = (next: MotionSettings) => setMotionSettings(next);
+  const recalibrateMotion = () => {
+    if (!motionMode || !motionRef.current) {
+      remote.unsupported('Enable Motion mouse first', 'Turn on Motion mouse, hold the phone still in your normal pointing position, then open settings and recalibrate.');
+      return;
+    }
+    calibrationPending.current = true;
+    setCalibrationStatus('calibrating');
+    window.clearTimeout(calibrationTimer.current);
+    calibrationTimer.current = window.setTimeout(() => {
+      if (!calibrationPending.current) return;
+      calibrationPending.current = false;
+      calibrationTimer.current = undefined;
+      setCalibrationStatus('failed');
+    }, 6000);
+    motionRef.current.calibrate();
+  };
 
   const toggleMotionMode = async () => {
     if (motionMode) {
+      calibrationPending.current = false;
+      window.clearTimeout(calibrationTimer.current);
+      calibrationTimer.current = undefined;
+      setCalibrationStatus('idle');
       setMotionMode(false);
       return;
     }
@@ -84,7 +140,7 @@ export function Padmouse() {
       DeviceMotionEvent?: typeof DeviceMotionEvent & { requestPermission?: () => Promise<'granted' | 'denied'> };
     }).DeviceMotionEvent;
     if (!motionConstructor) {
-      remote.unsupported('Motion sensors unavailable', 'This phone or WebView does not expose gyroscope motion events. Use the touch trackpad instead.');
+      remote.unsupported('Motion sensors unavailable', 'This phone or WebView does not expose motion sensors. Use the touch trackpad instead.');
       return;
     }
     try {
@@ -166,6 +222,21 @@ export function Padmouse() {
         ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${a})`;
         ctx.fill();
       }
+      // Draw the exact last contact coordinate on top of the decorative dot lattice.
+      // The marker and pointer deltas both use the same CSS-pixel coordinate space.
+      const contact = activeTrail[activeTrail.length - 1];
+      if (contact) {
+        const opacity = Math.max(0, 1 - (now - contact.time) / TRAIL_LIFETIME_MS);
+        ctx.beginPath();
+        ctx.arc(contact.x, contact.y, 3, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 247, 237, ${opacity})`;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(contact.x, contact.y, 7, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(249, 115, 22, ${opacity})`;
+        ctx.lineWidth = 1.25;
+        ctx.stroke();
+      }
       raf = requestAnimationFrame(render);
     };
 
@@ -194,13 +265,19 @@ export function Padmouse() {
   };
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest('button')) return;
     if (!pointerSupported) { remote.unsupported('Trackpad unavailable', POINTER_FALLBACK); return; }
+    // Pointer capture keeps reporting relative movement even when the finger leaves the pad.
+    // Do not clamp these deltas to the visual edge: captured movement remains continuous.
     e.currentTarget.setPointerCapture(e.pointerId);
-    track(e);
+    onUse?.();
+    if (motionMode) motionRef.current?.freeze();
+    else track(e);
     gesture.current = {
       down: true,
       lastX: e.clientX,
       lastY: e.clientY,
+      lastMoveAt: performance.now(),
       startX: e.clientX,
       startY: e.clientY,
       startT: performance.now(),
@@ -209,7 +286,7 @@ export function Padmouse() {
   };
 
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    if (!pointerSupported) return;
+    if (!pointerSupported || motionMode || (e.target as HTMLElement).closest('button')) return;
     track(e);
     const g = gesture.current;
     if (!g.down) return;
@@ -217,29 +294,51 @@ export function Padmouse() {
     const dy = e.clientY - g.lastY;
     g.lastX = e.clientX;
     g.lastY = e.clientY;
+    const now = performance.now();
+    const elapsed = Math.max(8, Math.min(80, now - g.lastMoveAt));
+    g.lastMoveAt = now;
     g.moved = Math.max(g.moved, Math.hypot(e.clientX - g.startX, e.clientY - g.startY));
-    if (dx || dy) remote.move(dx * SENSITIVITY, dy * SENSITIVITY);
+    if (dx || dy) {
+      // Fast swipes gain extra reach; slow movements keep the base gain for accurate placement.
+      const speed = Math.hypot(dx, dy) / elapsed; // CSS pixels per millisecond
+      const t = Math.min(1, speed / 1.1);
+      const eased = t * t * (3 - 2 * t);
+      const gain = appSettings.trackpadSensitivity * (1 + appSettings.trackpadAcceleration * eased);
+      const rect = e.currentTarget.getBoundingClientRect();
+      const padAspect = rect.width / Math.max(1, rect.height);
+      const tvAspect = 16 / 9;
+      // Compensate for a tall/narrow phone pad so a full-width swipe covers a comparable
+      // fraction of a widescreen TV as a full-height swipe does (and vice versa).
+      const horizontalFit = padAspect < tvAspect ? Math.min(1.6, tvAspect / padAspect) : 1;
+      const verticalFit = padAspect > tvAspect ? Math.min(1.6, padAspect / tvAspect) : 1;
+      remote.move(dx * gain * horizontalFit, dy * gain * verticalFit);
+    }
   };
 
   const endGesture = (cancelled: boolean) => {
     if (!pointerSupported) return;
     const g = gesture.current;
     if (g.down && !cancelled) {
-      const isTap = performance.now() - g.startT < TAP_MAX_MS && g.moved < TAP_MAX_DISTANCE;
-      if (isTap) remote.click('left');
+      if (motionMode) {
+        // In air-mouse mode the pad is a click surface only: finger contact never moves the cursor.
+        remote.click('left');
+      } else {
+        const isTap = performance.now() - g.startT < TAP_MAX_MS && g.moved < TAP_MAX_DISTANCE;
+        if (isTap) remote.click('left');
+      }
     }
+    if (g.down && motionMode) motionRef.current?.release();
     g.down = false;
-
   };
 
   return (
     <section
       aria-label="Trackpad"
-      className={cx('relative flex w-full flex-col overflow-hidden rounded-lg border border-light-outline-variant bg-light-surface-container-low dark:border-dark-outline-variant dark:bg-dark-surface-container-low', !pointerSupported && 'opacity-50')}
+      className={cx('relative h-full min-h-0 w-full overflow-hidden rounded-lg border border-light-outline-variant bg-light-surface-container-low dark:border-dark-outline-variant dark:bg-dark-surface-container-low', !pointerSupported && 'opacity-50')}
     >
       <div
         ref={surfaceRef}
-        className="relative aspect-video w-full flex-none cursor-crosshair touch-none overflow-hidden"
+        className="absolute inset-0 cursor-crosshair touch-none overflow-hidden"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={() => endGesture(false)}
@@ -248,37 +347,46 @@ export function Padmouse() {
         <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
         <div className="pointer-events-none absolute left-3 top-2 flex items-center gap-gutter-xs rounded-full border border-light-outline-variant bg-light-surface-container px-gutter-sm py-gutter-xs opacity-85 dark:border-dark-outline-variant dark:bg-dark-surface-container">
           <Icon name="touch_app" size={14} className="text-light-primary dark:text-dark-primary" />
-          <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Trackpad · 16:9</span>
+          <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Trackpad</span>
         </div>
         <FeedbackPill />
-        <button
-          type="button"
-          aria-pressed={motionMode}
-          onClick={() => { void toggleMotionMode(); }}
-          className={cx(
-            'absolute right-3 top-2 z-10 inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 py-1 font-label text-label-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent',
-            motionMode
-              ? 'border-light-primary bg-light-primary text-light-on-primary dark:border-dark-primary dark:bg-dark-primary dark:text-dark-on-primary'
-              : 'border-light-outline-variant bg-light-surface-container text-light-on-surface-variant dark:border-dark-outline-variant dark:bg-dark-surface-container dark:text-dark-on-surface-variant',
-          )}
-        >
-          <Icon name="screen_rotation" size={15} />
-          {motionMode ? 'Motion mouse on' : 'Motion mouse'}
-        </button>
+        <div className="absolute right-3 top-2 z-10 flex items-center gap-1.5">
+          <button
+            type="button"
+            aria-pressed={motionMode}
+            onClick={() => { void toggleMotionMode(); }}
+            className={cx(
+              'inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 py-1 font-label text-label-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent',
+              motionMode
+                ? 'border-light-primary bg-light-primary text-light-on-primary dark:border-dark-primary dark:bg-dark-primary dark:text-dark-on-primary'
+                : 'border-light-outline-variant bg-light-surface-container text-light-on-surface-variant dark:border-dark-outline-variant dark:bg-dark-surface-container dark:text-dark-on-surface-variant',
+            )}
+          >
+            <Icon name="screen_rotation" size={15} />
+            {motionMode ? 'Aim · tap to click' : 'Motion mouse'}
+          </button>
+          <button type="button" aria-label="Motion mouse settings" title="Motion mouse settings" onClick={() => setSettingsOpen(true)} className="flex h-8 w-8 items-center justify-center rounded-full border border-light-outline-variant bg-light-surface-container text-light-on-surface-variant dark:border-dark-outline-variant dark:bg-dark-surface-container dark:text-dark-on-surface-variant">
+            <Icon name="tune" size={16} />
+          </button>
+        </div>
       </div>
 
-      <div className="grid shrink-0 grid-cols-2 divide-x divide-light-outline-variant border-t border-light-outline-variant dark:divide-dark-outline-variant dark:border-dark-outline-variant">
-        {(['left', 'right'] as const).map((side) => (
-          <button
-            key={side}
-            type="button"
-            onClick={() => pointerSupported ? remote.click(side) : remote.unsupported('Trackpad unavailable', POINTER_FALLBACK)}
-            className={cx("h-8 font-label text-label-sm text-light-on-surface-variant transition-colors duration-key-press hover:bg-light-surface-container active:bg-light-surface-container-high focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container dark:active:bg-dark-surface-container-high", !pointerSupported && "cursor-not-allowed")}
-          >
-            {side === 'left' ? 'Left Click' : 'Right Click'}
-          </button>
-        ))}
-      </div>
+      <MotionSettingsDialog open={settingsOpen} settings={motionSettings} onChange={updateMotionSettings} onCalibrate={recalibrateMotion} motionActive={motionMode} calibrationStatus={calibrationStatus} readSensors={readMotionSensors} readMotion={readMotion} setTvOutput={setTvOutput} onClose={() => setSettingsOpen(false)} />
+
+      {!motionMode && (
+        <div className="absolute inset-x-0 bottom-0 z-10 grid h-8 grid-cols-2 divide-x divide-light-outline-variant/70 border-t border-light-outline-variant/70 bg-light-surface-container/85 dark:divide-dark-outline-variant/70 dark:border-dark-outline-variant/70 dark:bg-dark-surface-container/85">
+          {(['left', 'right'] as const).map((side) => (
+            <button
+              key={side}
+              type="button"
+              onClick={() => pointerSupported ? remote.click(side) : remote.unsupported('Trackpad unavailable', POINTER_FALLBACK)}
+              className={cx("font-label text-label-sm text-light-on-surface-variant transition-colors duration-key-press hover:bg-light-surface-container active:bg-light-surface-container-high focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container dark:active:bg-dark-surface-container-high", !pointerSupported && "cursor-not-allowed")}
+            >
+              {side === 'left' ? 'Left Click' : 'Right Click'}
+            </button>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

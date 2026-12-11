@@ -1,4 +1,4 @@
-# PulseCast Remote
+# TVWand Remote
 
 A React + TypeScript + Tailwind remote-control interface packaged with Capacitor.
 
@@ -24,6 +24,16 @@ npx cap sync android
 ```
 
 See [docs/DRIVERS.md](docs/DRIVERS.md) for platform setup, protocol status and security requirements.
+
+## Releases and in-app updates
+
+Stable releases are published on GitHub:
+
+- Latest release: https://github.com/AriyanD/TVWand-Remote/releases/latest
+- Latest Android APK: https://github.com/AriyanD/TVWand-Remote/releases/latest/download/TVWand-Remote.apk
+- In-app update feed: https://api.github.com/repos/AriyanD/TVWand-Remote/releases/latest
+
+The in-app updater reads the latest stable release from this repository and downloads the APK attached to it. The repository must be public for anonymous in-app update checks to work.
 
 ## Structure
 

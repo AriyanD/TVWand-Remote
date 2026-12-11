@@ -120,7 +120,7 @@ final class AndroidTvIdentity {
     /** Builds a minimal self-signed X.509 v3 certificate using the platform JCA APIs. */
     static X509Certificate createCertificate(KeyPair pair) throws Exception {
         long now = System.currentTimeMillis();
-        X500Principal subject = new X500Principal("CN=PulseCast Remote");
+        X500Principal subject = new X500Principal("CN=TVWand Remote");
         BigInteger serial = new BigInteger(96, new SecureRandom()).abs().add(BigInteger.ONE);
         byte[] algorithm = derSequence(derValue(0x06, SHA256_WITH_RSA_OID), derValue(0x05, new byte[0]));
         byte[] validity = derSequence(

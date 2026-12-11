@@ -38,24 +38,214 @@ button {
   -webkit-tap-highlight-color: transparent;
 }
 
+.remote-screen {
+  gap: 6px;
+}
+
+/* The trackpad fills the actual space left by the controls and keyboard.
+   This avoids forcing a 16:9 touch surface onto every phone aspect ratio. */
+.trackpad-frame {
+  display: flex;
+  flex: 1 1 0%;
+  width: 100%;
+  min-height: 0;
+}
+
+.trackpad-frame > section {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.remote-keyboard {
+  gap: 4px;
+}
+
+.remote-keyboard-key {
+  height: clamp(30px, calc((100vw - 90px) / 10), 38px);
+  min-height: 0;
+  aspect-ratio: 1 / 1;
+}
+
+.keyboard-paste-field {
+  height: 40px;
+  min-height: 40px;
+  line-height: 16px;
+}
+
+.remote-top-dock button {
+  height: 36px;
+}
+
+.remote-status-bar button {
+  width: 36px;
+  height: 36px;
+}
+
+.remote-media-controls button {
+  height: 32px;
+}
+
 @media (max-height: 760px) {
-  .remote-keyboard-key {
-    height: 36px;
+  .remote-screen {
+    gap: 4px;
   }
 
-  .remote-screen {
-    gap: 6px;
+  .remote-top-dock {
+    padding: 4px;
+  }
+
+  .remote-top-dock button {
+    height: 30px;
+  }
+
+  .remote-status-bar button {
+    width: 30px;
+    height: 30px;
+  }
+
+  .remote-media-controls {
+    padding: 4px;
+  }
+
+  .remote-media-controls button {
+    height: 28px;
+  }
+
+  .remote-keyboard {
+    gap: 2px;
+    padding: 3px;
+  }
+
+  .remote-keyboard-key {
+    height: clamp(28px, calc((100vw - 112px) / 10), 32px);
+  }
+
+  .keyboard-paste-field {
+    height: 34px;
+    min-height: 34px;
+    padding-top: 3px;
+    padding-bottom: 3px;
   }
 }
 
 @media (max-height: 680px) {
-  .remote-keyboard-key {
-    height: 32px;
-  }
-
   .remote-screen {
-    gap: 4px;
+    gap: 3px;
     padding-top: max(4px, env(safe-area-inset-top)) !important;
     padding-bottom: max(4px, env(safe-area-inset-bottom)) !important;
   }
+
+  .remote-top-dock button {
+    height: 27px;
+  }
+
+  .remote-status-bar button {
+    width: 27px;
+    height: 27px;
+  }
+
+  .remote-media-controls button {
+    height: 25px;
+  }
+
+  .remote-keyboard {
+    gap: 1px;
+    padding: 2px;
+  }
+
+  .remote-keyboard-key {
+    height: 27px;
+  }
+
+  .keyboard-paste-field {
+    height: 30px;
+    min-height: 30px;
+    padding-top: 1px;
+    padding-bottom: 1px;
+  }
 }
+
+@media (max-height: 640px) {
+  .remote-screen {
+    gap: 2px;
+    padding-top: max(2px, env(safe-area-inset-top)) !important;
+    padding-bottom: max(2px, env(safe-area-inset-bottom)) !important;
+  }
+
+  .remote-top-dock {
+    padding: 2px;
+  }
+
+  .remote-top-dock button {
+    height: 24px;
+  }
+
+  .remote-status-bar button {
+    width: 24px;
+    height: 24px;
+  }
+
+  .remote-status-bar > div > span:first-child {
+    width: 24px;
+    height: 24px;
+  }
+
+  .remote-media-controls {
+    padding: 2px;
+  }
+
+  .remote-media-controls button {
+    height: 22px;
+  }
+
+  .remote-keyboard {
+    gap: 1px;
+    padding: 2px;
+  }
+
+  .remote-keyboard > div {
+    gap: 2px;
+  }
+
+  .remote-keyboard-key {
+    height: 24px;
+  }
+
+  .keyboard-paste-field {
+    height: 27px;
+    min-height: 27px;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+}
+
+/* Compact styling comes after the responsive defaults so it wins the cascade. */
+.remote-keyboard-compact {
+  gap: 2px;
+  padding: 3px;
+}
+
+.remote-keyboard-compact > div {
+  gap: 2px;
+}
+
+.remote-keyboard-compact .remote-keyboard-key {
+  height: 22px;
+  min-height: 0;
+  aspect-ratio: auto;
+  font-size: 0.8rem;
+}
+
+.remote-keyboard-compact .keyboard-paste-field {
+  height: 27px;
+  min-height: 27px;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
+.remote-screen.keyboard-compact .remote-top-dock {
+  padding-top: 3px;
+  padding-bottom: 3px;
+}
+

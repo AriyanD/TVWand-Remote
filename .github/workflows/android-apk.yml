@@ -2,7 +2,7 @@ name: Android APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, Final-1, "release/**"]
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
@@ -17,6 +17,11 @@ permissions:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+    env:
+      TVWAND_KEYSTORE_BASE64: ${{ secrets.TVWAND_KEYSTORE_BASE64 }}
+      TVWAND_KEYSTORE_PASSWORD: ${{ secrets.TVWAND_KEYSTORE_PASSWORD }}
+      TVWAND_KEY_ALIAS: ${{ secrets.TVWAND_KEY_ALIAS }}
+      TVWAND_KEY_PASSWORD: ${{ secrets.TVWAND_KEY_PASSWORD }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -47,8 +52,106 @@ jobs:
       - name: Generate Android project
         run: npx cap add android
 
+      - name: Set Android app version
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          build_file = Path("android/app/build.gradle")
+          content = build_file.read_text()
+          replacements = [
+              (r"(?m)^(\s*)versionCode\s+\d+\s*$", "versionCode 10000", "versionCode"),
+              (r"""(?m)^(\s*)versionName\s+["'][^"']+["']\s*$""", 'versionName "1.0.0"', "versionName"),
+          ]
+          for pattern, value, label in replacements:
+              content, count = re.subn(pattern, lambda match: match.group(1) + value, content, count=1)
+              if count != 1:
+                  raise SystemExit(f"Could not set exactly one Android {label} in {build_file}")
+          build_file.write_text(content)
+          print("Configured Android versionCode=10000 and versionName=1.0.0")
+          PY
+
+      - name: Install image tools
+        run: sudo apt-get update && sudo apt-get install -y librsvg2-bin
+
       - name: Sync Capacitor plugins
         run: npx cap sync android
+
+      - name: Generate Android launcher icons
+        run: |
+          for spec in "mdpi 48" "hdpi 72" "xhdpi 96" "xxhdpi 144" "xxxhdpi 192"; do
+            set -- $spec
+            mkdir -p "android/app/src/main/res/mipmap-$1"
+            rsvg-convert --width="$2" --height="$2" --background-color="#1C1410" --output="android/app/src/main/res/mipmap-$1/ic_launcher.png" public/app-icon.svg
+            cp "android/app/src/main/res/mipmap-$1/ic_launcher.png" "android/app/src/main/res/mipmap-$1/ic_launcher_round.png"
+          done
+          mkdir -p android/app/src/main/res/drawable-nodpi
+          # Adaptive icons use a transparent foreground; the background is supplied separately below.
+          cat > /tmp/tvwand-foreground.svg <<'EOF'
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+            <defs>
+              <mask id="gap" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+                <rect width="512" height="512" fill="#fff"/>
+                <path d="M244 198v112l28-28 20 44 16-8-20-44h36z" fill="#000" stroke="#000" stroke-width="30" stroke-linejoin="round"/>
+              </mask>
+            </defs>
+            <rect x="96" y="120" width="320" height="232" rx="40" fill="none" stroke="#FDBA74" stroke-width="22"/>
+            <path d="M198 396h116" fill="none" stroke="#FDBA74" stroke-width="22" stroke-linecap="round"/>
+            <g fill="none" stroke="#FDBA74" stroke-width="14" mask="url(#gap)">
+              <circle cx="244" cy="198" r="26"/>
+              <circle cx="244" cy="198" r="52" opacity=".55"/>
+            </g>
+            <path d="M244 198v112l28-28 20 44 16-8-20-44h36z" fill="#FFF7ED" stroke="#FFF7ED" stroke-width="8" stroke-linejoin="round"/>
+          </svg>
+          EOF
+          # Unique resource name avoids collision with Capacitor's generated XML drawable.
+          rsvg-convert --width=432 --height=432 --output=android/app/src/main/res/drawable-nodpi/tvwand_launcher_foreground.png /tmp/tvwand-foreground.svg
+          mkdir -p android/app/src/main/res/mipmap-anydpi-v26
+          cat > android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/ic_launcher_background" />
+              <foreground android:drawable="@drawable/tvwand_launcher_foreground" />
+          </adaptive-icon>
+          EOF
+          cp android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+          mkdir -p android/app/src/main/res/values
+          cat > android/app/src/main/res/values/ic_launcher_background.xml <<'EOF'
+          <resources><color name="ic_launcher_background">#1C1410</color></resources>
+          EOF
+
+      - name: Force launcher icon references in Android manifest
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+
+          manifest = "android/app/src/main/AndroidManifest.xml"
+          android_ns = "http://schemas.android.com/apk/res/android"
+          ET.register_namespace("android", android_ns)
+          tree = ET.parse(manifest)
+          application = tree.getroot().find("application")
+          if application is None:
+              raise SystemExit("AndroidManifest.xml has no application element")
+          application.set(f"{{{android_ns}}}icon", "@mipmap/ic_launcher")
+          application.set(f"{{{android_ns}}}roundIcon", "@mipmap/ic_launcher_round")
+          tree.write(manifest, encoding="utf-8", xml_declaration=True)
+          PY
+          grep -q 'android:icon="@mipmap/ic_launcher"' android/app/src/main/AndroidManifest.xml
+          grep -q 'android:roundIcon="@mipmap/ic_launcher_round"' android/app/src/main/AndroidManifest.xml
+          cat android/app/src/main/AndroidManifest.xml
+
+      - name: Verify launcher icon resources
+        run: |
+          for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            test -s "android/app/src/main/res/mipmap-$density/ic_launcher.png"
+            test -s "android/app/src/main/res/mipmap-$density/ic_launcher_round.png"
+          done
+          test -s android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+          test -s android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+          test -s android/app/src/main/res/drawable-nodpi/tvwand_launcher_foreground.png
+          test -s android/app/src/main/res/values/ic_launcher_background.xml
+          grep -Fq '@drawable/tvwand_launcher_foreground' android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
 
       - name: Run native protocol unit tests
         run: cd android && ./gradlew --no-daemon :pulsecast-capacitor-android-tv:testDebugUnitTest
@@ -56,26 +159,83 @@ jobs:
       - name: Assemble debug APK
         run: cd android && ./gradlew --no-daemon assembleDebug
 
-      - name: Verify APK
+      - name: Sign APK with persistent TVWand key
+        if: ${{ env.TVWAND_KEYSTORE_BASE64 != '' && env.TVWAND_KEYSTORE_PASSWORD != '' && env.TVWAND_KEY_ALIAS != '' && env.TVWAND_KEY_PASSWORD != '' }}
         run: |
-          test -s android/app/build/outputs/apk/debug/app-debug.apk
-          ls -lh android/app/build/outputs/apk/debug/app-debug.apk
+          keystore="$RUNNER_TEMP/tvwand-signing.jks"
+          printf '%s' "$TVWAND_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          test -s "$keystore"
+          apk=android/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign \
+            --ks "$keystore" \
+            --ks-key-alias "$TVWAND_KEY_ALIAS" \
+            --ks-pass env:TVWAND_KEYSTORE_PASSWORD \
+            --key-pass env:TVWAND_KEY_PASSWORD \
+            "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$apk"
+          cp "$apk" android/app/build/outputs/apk/debug/TVWand-Remote.apk
+          test -s android/app/build/outputs/apk/debug/TVWand-Remote.apk
+          ls -lh android/app/build/outputs/apk/debug/TVWand-Remote.apk
+
+      - name: Verify packaged TVWand launcher icon
+        if: ${{ env.TVWAND_KEYSTORE_BASE64 != '' && env.TVWAND_KEYSTORE_PASSWORD != '' && env.TVWAND_KEY_ALIAS != '' && env.TVWAND_KEY_PASSWORD != '' }}
+        run: |
+          apk=android/app/build/outputs/apk/debug/TVWand-Remote.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | tee /tmp/apk-badging.txt
+          grep -Fq "application-icon" /tmp/apk-badging.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree "$apk" res/mipmap-anydpi-v26/ic_launcher.xml | tee /tmp/tvwand-launcher-icon.txt
+          grep -Fq "E: foreground" /tmp/tvwand-launcher-icon.txt
+          grep -Fq "android:drawable" /tmp/tvwand-launcher-icon.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump resources "$apk" > /tmp/tvwand-apk-resources.txt
+          python3 - <<'PY'
+          from pathlib import Path
+
+          xml = Path("/tmp/tvwand-launcher-icon.txt").read_text()
+          resources = Path("/tmp/tvwand-apk-resources.txt").read_text()
+          if "E: foreground" not in xml or "@0x" not in xml:
+              raise SystemExit("Adaptive icon foreground reference is missing from the compiled APK")
+          foreground_section = xml.split("E: foreground", 1)[1]
+          resource_id = foreground_section.split("@0x", 1)[1].split()[0][:8].lower().zfill(8)
+          named_entries = [
+              line for line in resources.splitlines()
+              if "tvwand_launcher_foreground" in line
+          ]
+          matching_entry = next(
+              (line for line in named_entries if f"0x{resource_id}" in line),
+              None,
+          )
+          if matching_entry is None:
+              raise SystemExit(
+                  f"Adaptive icon foreground uses resource ID 0x{resource_id}, "
+                  "but the compiled resource table does not map that ID to "
+                  "tvwand_launcher_foreground. Entries found: "
+                  + (" | ".join(named_entries) if named_entries else "none")
+              )
+          print(f"Verified adaptive foreground mapping: {matching_entry.strip()}")
+          PY
+
+      - name: Explain missing persistent signing key
+        if: ${{ env.TVWAND_KEYSTORE_BASE64 == '' || env.TVWAND_KEYSTORE_PASSWORD == '' || env.TVWAND_KEY_ALIAS == '' || env.TVWAND_KEY_PASSWORD == '' }}
+        run: echo "::warning::No APK artifact was uploaded. Configure TVWAND_KEYSTORE_BASE64, TVWAND_KEYSTORE_PASSWORD, TVWAND_KEY_ALIAS and TVWAND_KEY_PASSWORD to create updateable installs."
 
       - name: Upload installable debug APK
+        if: ${{ env.TVWAND_KEYSTORE_BASE64 != '' && env.TVWAND_KEYSTORE_PASSWORD != '' && env.TVWAND_KEY_ALIAS != '' && env.TVWAND_KEY_PASSWORD != '' }}
         uses: actions/upload-artifact@v4
         with:
-          name: PulseCastRemote-android-debug
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: TVWand-Remote-android-debug
+          path: android/app/build/outputs/apk/debug/TVWand-Remote.apk
           if-no-files-found: error
           retention-days: 30
 
       - name: Publish APK to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
+        if: ${{ env.TVWAND_KEYSTORE_BASE64 != '' && env.TVWAND_KEYSTORE_PASSWORD != '' && env.TVWAND_KEY_ALIAS != '' && env.TVWAND_KEY_PASSWORD != '' && (startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/release/')) }}
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v0.1.0' }}
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.0.0' }}
           target_commitish: main
-          name: PulseCast Remote v0.1.0 (Debug build)
-          prerelease: true
+          name: TVWand Remote ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.0.0' }}
+          prerelease: false
+          make_latest: true
           generate_release_notes: true
-          files: android/app/build/outputs/apk/debug/app-debug.apk
+          files: android/app/build/outputs/apk/debug/TVWand-Remote.apk

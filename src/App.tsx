@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { DPad } from './components/DPad';
 import { Keyboard } from './components/Keyboard';
 import { MediaControls } from './components/MediaControls';
@@ -6,50 +6,70 @@ import { Padmouse } from './components/Padmouse';
 import { StatusBar } from './components/StatusBar';
 import { TopDock } from './components/TopDock';
 import { TvPicker } from './components/TvPicker';
-import { RemoteProvider, useConnection } from './hooks/RemoteContext';
+import { AppSettingsDialog } from './components/AppSettingsDialog';
+import { RemoteProvider, useAppSettings, useConnection } from './hooks/RemoteContext';
 import { connectionManager } from './lib/ConnectionManager';
 import './drivers/register';
-
+ 
 function RemoteScreen() {
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [keyboardExpanded, setKeyboardExpanded] = useState(false);
   const connection = useConnection();
+  const { settings, updateSettings } = useAppSettings();
+  const compactKeyboard = settings.compactKeyboardWhenIdle && !keyboardExpanded;
+  const handleSettingsChange = useCallback((patch: Partial<typeof settings>) => {
+    updateSettings(patch);
+    if (patch.compactKeyboardWhenIdle === true) setKeyboardExpanded(false);
+  }, [updateSettings]);
 
   return (
     <>
       <div
-        className="remote-screen mx-auto flex h-[100dvh] max-h-[100dvh] w-full max-w-[430px] flex-col gap-2 overflow-hidden bg-light-surface px-page-margin dark:bg-dark-surface"
+        className={`remote-screen mx-auto flex h-[100dvh] max-h-[100dvh] w-full max-w-[430px] flex-col gap-2 overflow-hidden bg-light-surface px-page-margin dark:bg-dark-surface ${compactKeyboard ? 'keyboard-compact' : 'keyboard-expanded'}`}
         style={{
           paddingTop: 'max(8px, env(safe-area-inset-top))',
           paddingBottom: 'max(8px, env(safe-area-inset-bottom))',
         }}
       >
-        <header className="flex shrink-0 flex-col gap-2">
+        <header className="flex shrink-0 flex-col gap-1">
           <StatusBar
             tvName={connection.device?.name ?? 'No device connected'}
             connectionLabel={connection.message}
             connected={connection.status === 'connected'}
-            onOpenSettings={() => setPickerOpen(true)}
+            onOpenConnection={() => setPickerOpen(true)}
+            onOpenSettings={() => setSettingsOpen(true)}
           />
           <TopDock />
         </header>
 
         <div className="shrink-0">
-          <DPad />
+          <DPad compact={compactKeyboard} />
         </div>
 
-        <MediaControls />
+        <div className="shrink-0">
+          <MediaControls />
+        </div>
 
-        <div className="flex min-h-0 flex-1 items-center justify-center">
-          <div
-            className="w-full"
-            style={{ width: 'min(100%, 48dvh)' }}
-          >
-            <Padmouse />
+        <div className="trackpad-region flex min-h-0 flex-1 overflow-hidden">
+          <div className="trackpad-frame min-h-0 w-full flex-1">
+            <Padmouse onUse={() => { if (settings.compactKeyboardWhenIdle) setKeyboardExpanded(false); }} />
           </div>
         </div>
 
-        <Keyboard />
+        <Keyboard
+          compactWhenIdle={settings.compactKeyboardWhenIdle}
+          expanded={keyboardExpanded}
+          onActivate={() => { if (settings.compactKeyboardWhenIdle) setKeyboardExpanded(true); }}
+        />
       </div>
+
+      <AppSettingsDialog
+        open={settingsOpen}
+        settings={settings}
+        onChange={handleSettingsChange}
+        onClose={() => setSettingsOpen(false)}
+      />
 
       <TvPicker
         open={pickerOpen}
