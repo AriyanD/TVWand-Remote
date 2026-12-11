@@ -120,9 +120,12 @@ export function UpdateDialog({ open, onClose }: UpdateDialogProps) {
 
           {state === 'ready' && release && <p className="text-center font-body text-body-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">Published {new Date(release.published_at).toLocaleDateString()} · <a href={release.html_url} target="_blank" rel="noopener noreferrer" className="text-light-primary underline dark:text-dark-primary">Release notes</a>{checkedAt ? ` · Checked ${checkedAt}` : ''}</p>}
 
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <button type="button" onClick={() => void checkForUpdates()} disabled={state === 'checking'} className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-light-outline-variant px-4 font-label text-label-md text-light-on-surface disabled:opacity-50 dark:border-dark-outline-variant dark:text-dark-on-surface"><Icon name="refresh" size={18} /> Check again</button>
-            {updateAvailable && apk && <a href={apk.browser_download_url} target="_blank" rel="noopener noreferrer" className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-light-primary px-4 font-label text-label-md text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary"><Icon name="download" size={18} /> Download APK</a>}
+          <div className="flex">
+            {updateAvailable && apk ? (
+              <a href={apk.browser_download_url} target="_blank" rel="noopener noreferrer" className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-light-primary px-4 font-label text-label-md text-light-on-primary dark:bg-dark-primary dark:text-dark-on-primary"><Icon name="download" size={18} /> Download APK</a>
+            ) : (
+              <button type="button" onClick={() => void checkForUpdates()} disabled={state === 'checking'} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-light-primary px-4 font-label text-label-md text-light-on-primary disabled:opacity-50 dark:bg-dark-primary dark:text-dark-on-primary"><Icon name={state === 'checking' ? 'progress_activity' : 'download'} size={18} /> {state === 'checking' ? 'Checking…' : 'Check for updates'}</button>
+            )}
           </div>
           <p className="text-center font-body text-body-xs leading-5 text-light-on-surface-variant dark:text-dark-on-surface-variant">After downloading, open the APK and approve the Android installation prompt. Android may ask you to allow installs from this source. Your current app is not replaced until you confirm installation.</p>
         </div>
