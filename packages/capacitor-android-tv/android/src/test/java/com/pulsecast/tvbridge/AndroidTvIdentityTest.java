@@ -20,7 +20,7 @@ public class AndroidTvIdentityTest {
         certificate.checkValidity();
         certificate.verify(pair.getPublic());
 
-        assertEquals("CN=PulseCast Remote", certificate.getSubjectX500Principal().getName());
+        assertEquals("CN=TVWand Remote", certificate.getSubjectX500Principal().getName());
         assertArrayEquals(pair.getPublic().getEncoded(), certificate.getPublicKey().getEncoded());
         assertEquals("1.2.840.113549.1.1.11", certificate.getSigAlgOID());
     }
