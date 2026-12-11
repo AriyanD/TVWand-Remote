@@ -48,17 +48,17 @@ jobs:
         run: npx cap add android
 
       - name: Install image tools
-        run: sudo apt-get update && sudo apt-get install -y imagemagick
+        run: sudo apt-get update && sudo apt-get install -y librsvg2-bin
 
       - name: Generate Android launcher icons
         run: |
           for spec in "mdpi 48" "hdpi 72" "xhdpi 96" "xxhdpi 144" "xxxhdpi 192"; do
             set -- $spec
             mkdir -p "android/app/src/main/res/mipmap-$1"
-            convert -background "#111318" -density 384 public/app-icon.svg -resize "$2x$2" "android/app/src/main/res/mipmap-$1/ic_launcher.png"
+            rsvg-convert --width="$2" --height="$2" --background-color="#111318" --output="android/app/src/main/res/mipmap-$1/ic_launcher.png" public/app-icon.svg
           done
           mkdir -p android/app/src/main/res/drawable-nodpi
-          convert -background none -density 384 public/app-icon.svg -resize 432x432 android/app/src/main/res/drawable-nodpi/ic_launcher_foreground.png
+          rsvg-convert --width=432 --height=432 --output=android/app/src/main/res/drawable-nodpi/ic_launcher_foreground.png public/app-icon.svg
           mkdir -p android/app/src/main/res/mipmap-anydpi-v26
           cat > android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
