@@ -168,8 +168,32 @@ jobs:
           grep -Fq "E: foreground" /tmp/tvwand-launcher-icon.txt
           grep -Fq "android:drawable" /tmp/tvwand-launcher-icon.txt
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump resources "$apk" > /tmp/tvwand-apk-resources.txt
-          grep -Fq "tvwand_launcher_foreground" /tmp/tvwand-apk-resources.txt
-          echo "Verified: packaged adaptive icon contains the dedicated TVWand foreground resource."
+          python3 - <<'PY'
+          from pathlib import Path
+
+          xml = Path("/tmp/tvwand-launcher-icon.txt").read_text()
+          resources = Path("/tmp/tvwand-apk-resources.txt").read_text()
+          if "E: foreground" not in xml or "@0x" not in xml:
+              raise SystemExit("Adaptive icon foreground reference is missing from the compiled APK")
+          foreground_section = xml.split("E: foreground", 1)[1]
+          resource_id = foreground_section.split("@0x", 1)[1].split()[0][:8].lower().zfill(8)
+          named_entries = [
+              line for line in resources.splitlines()
+              if "tvwand_launcher_foreground" in line
+          ]
+          matching_entry = next(
+              (line for line in named_entries if f"0x{resource_id}" in line),
+              None,
+          )
+          if matching_entry is None:
+              raise SystemExit(
+                  f"Adaptive icon foreground uses resource ID 0x{resource_id}, "
+                  "but the compiled resource table does not map that ID to "
+                  "tvwand_launcher_foreground. Entries found: "
+                  + (" | ".join(named_entries) if named_entries else "none")
+              )
+          print(f"Verified adaptive foreground mapping: {matching_entry.strip()}")
+          PY
 
       - name: Explain missing persistent signing key
         if: ${{ env.TVWAND_KEYSTORE_BASE64 == '' || env.TVWAND_KEYSTORE_PASSWORD == '' || env.TVWAND_KEY_ALIAS == '' || env.TVWAND_KEY_PASSWORD == '' }}
