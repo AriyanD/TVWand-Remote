@@ -304,7 +304,14 @@ export function Padmouse({ onUse }: { onUse?: () => void } = {}) {
       const t = Math.min(1, speed / 1.1);
       const eased = t * t * (3 - 2 * t);
       const gain = appSettings.trackpadSensitivity * (1 + appSettings.trackpadAcceleration * eased);
-      remote.move(dx * gain, dy * gain);
+      const rect = e.currentTarget.getBoundingClientRect();
+      const padAspect = rect.width / Math.max(1, rect.height);
+      const tvAspect = 16 / 9;
+      // Compensate for a tall/narrow phone pad so a full-width swipe covers a comparable
+      // fraction of a widescreen TV as a full-height swipe does (and vice versa).
+      const horizontalFit = padAspect < tvAspect ? Math.min(1.6, tvAspect / padAspect) : 1;
+      const verticalFit = padAspect > tvAspect ? Math.min(1.6, padAspect / tvAspect) : 1;
+      remote.move(dx * gain * horizontalFit, dy * gain * verticalFit);
     }
   };
 
