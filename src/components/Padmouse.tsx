@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PointerEvent } from 'react';
 
-import { useFeedback, useRemote } from '../hooks/RemoteContext';
+import { useAppSettings, useFeedback, useRemote } from '../hooks/RemoteContext';
 import { cx } from '../lib/cx';
 import { MotionPointer, detectGravitySign, loadMotionSettings, saveMotionSettings } from '../lib/motionPointer';
 import type { MotionSettings } from '../lib/motionPointer';
@@ -14,7 +14,6 @@ const MAX_RADIUS = 3.3;
 const EFFECT_RADIUS = 42;
 const BASE_COLOR = { r: 156, g: 163, b: 175, a: 0.3 };
 const ACTIVE_COLOR = { r: 249, g: 115, b: 22, a: 0.95 };
-const SENSITIVITY = 1.6;
 const TAP_MAX_MS = 220;
 const TAP_MAX_DISTANCE = 6;
 const TRAIL_LIFETIME_MS = 680;
@@ -44,12 +43,13 @@ type CalibrationStatus = 'idle' | 'calibrating' | 'complete' | 'failed';
 
 export function Padmouse({ onUse }: { onUse?: () => void } = {}) {
   const remote = useRemote();
+  const { settings: appSettings } = useAppSettings();
   const pointerSupported = remote.capabilities.pointer;
   const [motionMode, setMotionMode] = useState(false);
   const surfaceRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const trail = useRef<Array<{ x: number; y: number; time: number }>>([]);
-  const gesture = useRef({ down: false, lastX: 0, lastY: 0, startX: 0, startY: 0, startT: 0, moved: 0 });
+  const gesture = useRef({ down: false, lastX: 0, lastY: 0, lastMoveAt: 0, startX: 0, startY: 0, startT: 0, moved: 0 });
 
   // Integrate gyro angular velocity through the dedicated air-mouse engine.
   const remoteRef = useRef(remote);
@@ -277,6 +277,7 @@ export function Padmouse({ onUse }: { onUse?: () => void } = {}) {
       down: true,
       lastX: e.clientX,
       lastY: e.clientY,
+      lastMoveAt: performance.now(),
       startX: e.clientX,
       startY: e.clientY,
       startT: performance.now(),
@@ -293,8 +294,18 @@ export function Padmouse({ onUse }: { onUse?: () => void } = {}) {
     const dy = e.clientY - g.lastY;
     g.lastX = e.clientX;
     g.lastY = e.clientY;
+    const now = performance.now();
+    const elapsed = Math.max(8, Math.min(80, now - g.lastMoveAt));
+    g.lastMoveAt = now;
     g.moved = Math.max(g.moved, Math.hypot(e.clientX - g.startX, e.clientY - g.startY));
-    if (dx || dy) remote.move(dx * SENSITIVITY, dy * SENSITIVITY);
+    if (dx || dy) {
+      // Fast swipes gain extra reach; slow movements keep the base gain for accurate placement.
+      const speed = Math.hypot(dx, dy) / elapsed; // CSS pixels per millisecond
+      const t = Math.min(1, speed / 1.1);
+      const eased = t * t * (3 - 2 * t);
+      const gain = appSettings.trackpadSensitivity * (1 + appSettings.trackpadAcceleration * eased);
+      remote.move(dx * gain, dy * gain);
+    }
   };
 
   const endGesture = (cancelled: boolean) => {
