@@ -137,7 +137,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$apk"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | tee /tmp/apk-badging.txt
           grep -q "application-icon" /tmp/apk-badging.txt
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree "$apk" --file res/mipmap-anydpi-v26/ic_launcher.xml | tee /tmp/tvwand-launcher-icon.txt
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump xmltree "$apk" res/mipmap-anydpi-v26/ic_launcher.xml | tee /tmp/tvwand-launcher-icon.txt
           grep -q "drawable/tvwand_launcher_foreground" /tmp/tvwand-launcher-icon.txt
           cp "$apk" android/app/build/outputs/apk/debug/TVWand-Remote.apk
           test -s android/app/build/outputs/apk/debug/TVWand-Remote.apk
