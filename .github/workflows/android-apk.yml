@@ -56,6 +56,7 @@ jobs:
             set -- $spec
             mkdir -p "android/app/src/main/res/mipmap-$1"
             rsvg-convert --width="$2" --height="$2" --background-color="#111318" --output="android/app/src/main/res/mipmap-$1/ic_launcher.png" public/app-icon.svg
+            cp "android/app/src/main/res/mipmap-$1/ic_launcher.png" "android/app/src/main/res/mipmap-$1/ic_launcher_round.png"
           done
           mkdir -p android/app/src/main/res/drawable-nodpi
           rsvg-convert --width=432 --height=432 --output=android/app/src/main/res/drawable-nodpi/ic_launcher_foreground.png public/app-icon.svg
@@ -67,6 +68,7 @@ jobs:
               <foreground android:drawable="@drawable/ic_launcher_foreground" />
           </adaptive-icon>
           EOF
+          cp android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
           mkdir -p android/app/src/main/res/values
           cat > android/app/src/main/res/values/ic_launcher_background.xml <<'EOF'
           <resources><color name="ic_launcher_background">#111318</color></resources>
