@@ -10,6 +10,8 @@ interface MotionSettingsDialogProps {
   settings: MotionSettings;
   onChange: (settings: MotionSettings) => void;
   onCalibrate: () => void;
+  motionActive?: boolean;
+  calibrationStatus?: 'idle' | 'calibrating' | 'complete';
   onClose: () => void;
   /** Live sensor numbers (null while Motion mouse is off). */
   readSensors?: () => MotionDiagnostics | null;
@@ -57,7 +59,7 @@ export function MotionSettingsDialog(props: MotionSettingsDialogProps) {
   return createPortal(<DialogBody {...props} />, document.body);
 }
 
-function DialogBody({ settings, onChange, onCalibrate, onClose, readSensors, readMotion, setTvOutput }: MotionSettingsDialogProps) {
+function DialogBody({ settings, onChange, onCalibrate, motionActive = false, calibrationStatus = 'idle', onClose, readSensors, readMotion, setTvOutput }: MotionSettingsDialogProps) {
   const [tab, setTab] = useState<Tab>('direction');
   const [tvOutput, setTvOutputState] = useState(true);
   const update = (patch: Partial<MotionSettings>) => onChange({ ...settings, ...patch });
@@ -176,8 +178,27 @@ function DialogBody({ settings, onChange, onCalibrate, onClose, readSensors, rea
             <div className="grid gap-3 md:grid-cols-2">
               <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3">
                 <p className={heading}>Recalibrate this phone</p>
-                <p className={'mt-1 ' + hintText}>Hold the phone in your normal pointing position, keep it completely still, then tap recalibrate. The sensor will learn its resting bias again.</p>
-                <button type="button" onClick={onCalibrate} className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 font-label text-label-md text-light-on-surface dark:text-dark-on-surface"><Icon name="center_focus_strong" size={18} /> Recalibrate sensor</button>
+                <p className={'mt-1 ' + hintText}>
+                  {!motionActive
+                    ? 'Enable Motion mouse first. Keep the phone still in your normal pointing position when calibration starts.'
+                    : calibrationStatus === 'calibrating'
+                      ? 'Calibration is sampling the gyroscope bias. Keep the phone completely still until it completes.'
+                      : calibrationStatus === 'complete'
+                        ? 'Calibration complete. The new stationary bias is active; you can repeat this whenever pointer drift returns.'
+                        : 'Hold the phone in your normal pointing position and keep it completely still while the sensor learns its resting bias.'}
+                </p>
+                <button
+                  type="button"
+                  disabled={!motionActive || calibrationStatus === 'calibrating'}
+                  onClick={onCalibrate}
+                  className="mt-3 flex min-h-12 w-full items-center justify-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 font-label text-label-md text-light-on-surface disabled:cursor-not-allowed disabled:opacity-45 dark:text-dark-on-surface"
+                >
+                  <Icon name={calibrationStatus === 'complete' ? 'check_circle' : 'center_focus_strong'} size={18} />
+                  {calibrationStatus === 'calibrating' ? 'Calibrating…' : calibrationStatus === 'complete' ? 'Calibrated · recalibrate again' : 'Recalibrate sensor'}
+                </button>
+                <p role="status" aria-live="polite" className={'mt-2 ' + hintText}>
+                  {!motionActive ? 'Motion mouse is off.' : calibrationStatus === 'calibrating' ? 'Waiting for stable sensor samples…' : calibrationStatus === 'complete' ? 'Sensor calibration finished successfully.' : 'Ready to calibrate.'}
+                </p>
               </div>
               <div className={card}>
                 <p className={heading}>Live sensor values</p>
