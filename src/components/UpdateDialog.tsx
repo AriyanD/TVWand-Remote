@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Icon } from './Icon';
+import packageJson from '../../package.json';
 
 interface UpdateDialogProps {
   open: boolean;
@@ -24,7 +25,7 @@ interface ReleaseInfo {
 
 type CheckState = 'idle' | 'checking' | 'ready' | 'error';
 
-const CURRENT_VERSION = '1.0.0';
+const CURRENT_VERSION = packageJson.version;
 const RELEASES_URL = 'https://api.github.com/repos/AriyanD/TVWand-Remote/releases/latest';
 
 function versionParts(value: string): number[] {
