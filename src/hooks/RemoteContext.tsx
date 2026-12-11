@@ -72,17 +72,46 @@ export function RemoteProvider({ client, children }: { client?: RemoteClient; ch
   const appSettingsContext = useMemo(() => ({ settings: appSettings, updateSettings }), [appSettings, updateSettings]);
 
   const autoConnectAttempted = useRef(false);
-  useEffect(() => {
-    if (Capacitor.getPlatform() !== 'android' || !appSettings.autoConnectLastDevice || autoConnectAttempted.current) return;
-    if (connection.status !== 'disconnected') return;
-    const lastDevice = [...connection.savedDevices]
+  const autoConnectInFlight = useRef(false);
+  const autoConnectNeedsPermissionRetry = useRef(false);
+  const attemptAutoConnect = useCallback(() => {
+    if (Capacitor.getPlatform() !== 'android' || !appSettings.autoConnectLastDevice) return;
+    if (autoConnectAttempted.current || autoConnectInFlight.current) return;
+    const snapshot = connectionManager.getSnapshot();
+    if (snapshot.status !== 'disconnected') return;
+    const lastDevice = [...snapshot.savedDevices]
       .sort((a, b) => (b.lastConnectedAt ?? b.savedAt) - (a.lastConnectedAt ?? a.savedAt))[0];
     if (!lastDevice) return;
+
     autoConnectAttempted.current = true;
+    autoConnectInFlight.current = true;
     void connectionManager.connectSaved(lastDevice.id).catch((error) => {
+      // Retry only after the app returns to the foreground (for example after granting Bluetooth permission).
+      autoConnectAttempted.current = false;
+      autoConnectNeedsPermissionRetry.current = true;
       console.info('[PulseCast] Automatic reconnect to the last TV did not complete:', error);
+    }).finally(() => {
+      autoConnectInFlight.current = false;
     });
-  }, [appSettings.autoConnectLastDevice, connection.savedDevices, connection.status]);
+  }, [appSettings.autoConnectLastDevice]);
+
+  useEffect(() => {
+    attemptAutoConnect();
+    if (Capacitor.getPlatform() !== 'android' || !appSettings.autoConnectLastDevice) return;
+    const retryAfterReturningToApp = () => {
+      if (document.visibilityState === 'hidden' || !autoConnectNeedsPermissionRetry.current) return;
+      if (connectionManager.getSnapshot().status !== 'disconnected') return;
+      autoConnectNeedsPermissionRetry.current = false;
+      autoConnectAttempted.current = false;
+      attemptAutoConnect();
+    };
+    window.addEventListener('focus', retryAfterReturningToApp);
+    document.addEventListener('visibilitychange', retryAfterReturningToApp);
+    return () => {
+      window.removeEventListener('focus', retryAfterReturningToApp);
+      document.removeEventListener('visibilitychange', retryAfterReturningToApp);
+    };
+  }, [attemptAutoConnect, appSettings.autoConnectLastDevice]);
 
   const show = useCallback((text: string) => {
     setFeedback({ text, visible: true });
