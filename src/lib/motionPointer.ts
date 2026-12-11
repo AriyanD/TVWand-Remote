@@ -35,6 +35,14 @@ export interface MotionSettings {
   horizontalDeadZone: number;
   /** Responsiveness of the horizontal axis only (higher = faster, lower = smoother). */
   horizontalSmoothing: number;
+  /** Exchange the pointer's horizontal and vertical axes (fixes left/right moving up/down). */
+  swapAxes: boolean;
+  /** Fine rotation of the pointer direction in degrees, applied after swapping (-45..45). */
+  aimRotation: number;
+  /** Extra multiplier applied to the vertical axis only. */
+  verticalScale: number;
+  /** 0 = linear pointer speed, 1 = default curve, above 1 = stronger acceleration. */
+  acceleration: number;
 }
 
 export const DEFAULT_MOTION_SETTINGS: MotionSettings = {
@@ -48,6 +56,10 @@ export const DEFAULT_MOTION_SETTINGS: MotionSettings = {
   horizontalScale: 1,
   horizontalDeadZone: 0.5,
   horizontalSmoothing: 0.6,
+  swapAxes: false,
+  aimRotation: 0,
+  verticalScale: 1,
+  acceleration: 1,
 };
 
 export interface MotionDiagnostics {
@@ -55,7 +67,7 @@ export interface MotionDiagnostics {
   gyro: [number, number, number];
   /** Angle between the phone's screen normal and the vertical, in degrees (0 = flat, 90 = upright). */
   tilt: number;
-  /** Pointer rates after the axis mapping, deg/s (right / up positive). */
+  /** Final pointer rates after swap / rotation / reversing, deg/s (right / up positive). */
   horizontal: number;
   vertical: number;
   /** The aim mode that is actually used right now (auto resolves to top / back). */
@@ -75,8 +87,6 @@ const AUTO_BACK_FULL = 0.3;
 const MAX_DT = 0.05;
 const MIN_DT = 0.001;
 const ACCEL_REF_SPEED = 120;
-const GAIN_SLOW = 0.6;
-const GAIN_FAST = 1.6;
 const CLICK_COOLDOWN_MS = 140;
 const CLICK_UNDO_MS = 90;
 
@@ -108,6 +118,8 @@ export class MotionPointer {
   private history: Array<{ t: number; dx: number; dy: number }> = [];
   private frames: Partial<Record<Frame, Vec3>> = {};
   private settings: MotionSettings;
+  private muted = false;
+  private tap = { dx: 0, dy: 0 };
   private diag: MotionDiagnostics = { gyro: [0, 0, 0], tilt: 0, horizontal: 0, vertical: 0, aim: 'top' };
 
   constructor(
@@ -126,6 +138,18 @@ export class MotionPointer {
     return this.diag;
   }
 
+  /** Keep processing sensors and diagnostics, but suppress movement sent to the TV. */
+  setMuted(muted: boolean): void {
+    this.muted = muted;
+  }
+
+  /** Motion accumulated since the last read, in the same units sent to the TV. */
+  takeMotion(): { dx: number; dy: number } {
+    const motion = this.tap;
+    this.tap = { dx: 0, dy: 0 };
+    return motion;
+  }
+
   /** Re-learn the stationary gyro bias. Keep the phone still until calibration completes. */
   calibrate(): void {
     this.bias = [0, 0, 0];
@@ -138,6 +162,7 @@ export class MotionPointer {
     this.smoothH = 0;
     this.smoothV = 0;
     this.history = [];
+    this.tap = { dx: 0, dy: 0 };
     this.cooldownUntil = performance.now() + 250;
   }
 
@@ -151,7 +176,7 @@ export class MotionPointer {
     this.history = [];
     this.smoothH = 0;
     this.smoothV = 0;
-    if (sx || sy) this.emit(-sx, -sy);
+    if ((sx || sy) && !this.muted) this.emit(-sx, -sy);
   }
 
   release(now = performance.now()): void {
@@ -195,10 +220,25 @@ export class MotionPointer {
 
     const dt = Math.min(MAX_DT, Math.max(MIN_DT, (t - prevT) / 1000));
     const c: Vec3 = [w[0] - this.bias[0], w[1] - this.bias[1], w[2] - this.bias[2]];
-    const { h, v, aim } = this.mapAxes(c);
-    this.diag = { gyro: c, tilt: Math.acos(Math.min(1, Math.abs(this.up[2]))) * 180 / Math.PI, horizontal: h, vertical: v, aim };
-
+    const mapped = this.mapAxes(c);
     const s = this.settings;
+    let h = s.swapAxes ? mapped.v : mapped.h;
+    let v = s.swapAxes ? mapped.h : mapped.v;
+    if (s.aimRotation) {
+      const angle = (s.aimRotation * Math.PI) / 180;
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      [h, v] = [h * cos - v * sin, h * sin + v * cos];
+    }
+    this.diag = {
+      gyro: c,
+      tilt: (Math.acos(Math.min(1, Math.abs(this.up[2]))) * 180) / Math.PI,
+      horizontal: s.invertX ? -h : h,
+      vertical: s.invertY ? -v : v,
+      aim: mapped.aim,
+    };
+
+
     const filteredH = softDeadZone(h, s.horizontalDeadZone);
     const filteredV = softDeadZone(v, s.deadZone);
     const smoothH = Math.min(0.95, Math.max(0.05, s.horizontalSmoothing));
@@ -210,15 +250,19 @@ export class MotionPointer {
 
     const speed = Math.hypot(this.smoothH, this.smoothV);
     const x = Math.min(1, speed / ACCEL_REF_SPEED);
-    const gain = GAIN_SLOW + (GAIN_FAST - GAIN_SLOW) * (x * x * (3 - 2 * x));
+    // acceleration = 1 preserves the original 0.6x..1.6x curve; 0 is perfectly linear.
+    const accel = clamp(s.acceleration, 0, 1.5);
+    const gain = 1 - 0.4 * accel + accel * (x * x * (3 - 2 * x));
     const scale = 12 * s.sensitivity * gain * dt;
     const dx = (s.invertX ? -1 : 1) * this.smoothH * scale * s.horizontalScale;
-    const dy = (s.invertY ? 1 : -1) * this.smoothV * scale;
+    const dy = (s.invertY ? 1 : -1) * this.smoothV * scale * s.verticalScale;
     if (dx === 0 && dy === 0) return true;
 
     this.history.push({ t, dx, dy });
     while (this.history.length && t - this.history[0].t > 250) this.history.shift();
-    this.emit(dx, dy);
+    this.tap.dx += dx;
+    this.tap.dy += dy;
+    if (!this.muted) this.emit(dx, dy);
     return true;
   }
 
@@ -337,6 +381,10 @@ export function loadMotionSettings(): MotionSettings {
       horizontalScale: clamp(Number(value.horizontalScale) || d.horizontalScale, 0.25, 3),
       horizontalDeadZone: clamp(finite(value.horizontalDeadZone, finite(value.deadZone, d.horizontalDeadZone)), 0, 3),
       horizontalSmoothing: clamp(Number(value.horizontalSmoothing) || finite(value.smoothing, d.horizontalSmoothing), 0.05, 0.95),
+      swapAxes: Boolean(value.swapAxes),
+      aimRotation: clamp(finite(value.aimRotation, d.aimRotation), -45, 45),
+      verticalScale: clamp(Number(value.verticalScale) || d.verticalScale, 0.25, 3),
+      acceleration: clamp(finite(value.acceleration, d.acceleration), 0, 1.5),
     };
   } catch {
     return { ...DEFAULT_MOTION_SETTINGS };
