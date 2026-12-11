@@ -83,6 +83,24 @@ patchFile(
       replacement: 'final String runScript = "window.Capacitor.fromNative(JSON.parse(" + org.json.JSONObject.quote(data.toString()) + "))";',
       description: 'Capacitor legacy bridge JavaScript serialization hardening',
     },
+    {
+      original: '            String callbackId = postData.getString("callbackId");',
+      replacement: `            String callbackId = postData.getString("callbackId");
+
+            // Capacitor 6.2.4 generates decimal numeric callback IDs; "-1" means no callback.
+            // Normalize only Capacitor messages. Cordova callback IDs use a separate contract.
+            if (!isCordovaPlugin && !isJavaScriptError) {
+                if (callbackId == null || !callbackId.matches("-1|[0-9]+")) {
+                    throw new IllegalArgumentException("Invalid Capacitor callback ID");
+                }
+                try {
+                    callbackId = Long.toString(Long.parseLong(callbackId));
+                } catch (NumberFormatException exception) {
+                    throw new IllegalArgumentException("Invalid Capacitor callback ID", exception);
+                }
+            }`,
+      description: 'Capacitor callback ID numeric validation and normalization',
+    },
   ],
   'Capacitor Android MessageHandler',
 );
