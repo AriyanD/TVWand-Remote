@@ -17,6 +17,11 @@ permissions:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+    env:
+      TVWAND_KEYSTORE_BASE64: ${{ secrets.TVWAND_KEYSTORE_BASE64 }}
+      TVWAND_KEYSTORE_PASSWORD: ${{ secrets.TVWAND_KEYSTORE_PASSWORD }}
+      TVWAND_KEY_ALIAS: ${{ secrets.TVWAND_KEY_ALIAS }}
+      TVWAND_KEY_PASSWORD: ${{ secrets.TVWAND_KEY_PASSWORD }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -115,16 +120,8 @@ jobs:
         run: cd android && ./gradlew --no-daemon assembleDebug
 
       - name: Sign APK with persistent TVWand key
-        env:
-          TVWAND_KEYSTORE_BASE64: ${{ secrets.TVWAND_KEYSTORE_BASE64 }}
-          TVWAND_KEYSTORE_PASSWORD: ${{ secrets.TVWAND_KEYSTORE_PASSWORD }}
-          TVWAND_KEY_ALIAS: ${{ secrets.TVWAND_KEY_ALIAS }}
-          TVWAND_KEY_PASSWORD: ${{ secrets.TVWAND_KEY_PASSWORD }}
+        if: ${{ env.TVWAND_KEYSTORE_BASE64 != '' && env.TVWAND_KEYSTORE_PASSWORD != '' && env.TVWAND_KEY_ALIAS != '' && env.TVWAND_KEY_PASSWORD != '' }}
         run: |
-          if [ -z "$TVWAND_KEYSTORE_BASE64" ] || [ -z "$TVWAND_KEYSTORE_PASSWORD" ] || [ -z "$TVWAND_KEY_ALIAS" ] || [ -z "$TVWAND_KEY_PASSWORD" ]; then
-            echo "::error::Configure the four TVWAND_* GitHub Actions secrets before building an installable APK. Random per-run debug signing is disabled because it prevents app updates."
-            exit 1
-          fi
           keystore="$RUNNER_TEMP/tvwand-signing.jks"
           printf '%s' "$TVWAND_KEYSTORE_BASE64" | base64 --decode > "$keystore"
           test -s "$keystore"
@@ -143,7 +140,12 @@ jobs:
           test -s android/app/build/outputs/apk/debug/TVWand-Remote.apk
           ls -lh android/app/build/outputs/apk/debug/TVWand-Remote.apk
 
+      - name: Explain missing persistent signing key
+        if: ${{ env.TVWAND_KEYSTORE_BASE64 == '' || env.TVWAND_KEYSTORE_PASSWORD == '' || env.TVWAND_KEY_ALIAS == '' || env.TVWAND_KEY_PASSWORD == '' }}
+        run: echo "::warning::No APK artifact was uploaded. Configure TVWAND_KEYSTORE_BASE64, TVWAND_KEYSTORE_PASSWORD, TVWAND_KEY_ALIAS and TVWAND_KEY_PASSWORD to create updateable installs."
+
       - name: Upload installable debug APK
+        if: ${{ env.TVWAND_KEYSTORE_BASE64 != '' && env.TVWAND_KEYSTORE_PASSWORD != '' && env.TVWAND_KEY_ALIAS != '' && env.TVWAND_KEY_PASSWORD != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: TVWand-Remote-android-debug
@@ -152,7 +154,7 @@ jobs:
           retention-days: 30
 
       - name: Publish APK to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
+        if: ${{ env.TVWAND_KEYSTORE_BASE64 != '' && env.TVWAND_KEYSTORE_PASSWORD != '' && env.TVWAND_KEY_ALIAS != '' && env.TVWAND_KEY_PASSWORD != '' && (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main') }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v0.1.0' }}
