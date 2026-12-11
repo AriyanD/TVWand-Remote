@@ -58,7 +58,7 @@ jobs:
           for spec in "mdpi 48" "hdpi 72" "xhdpi 96" "xxhdpi 144" "xxxhdpi 192"; do
             set -- $spec
             mkdir -p "android/app/src/main/res/mipmap-$1"
-            rsvg-convert --width="$2" --height="$2" --background-color="#111318" --output="android/app/src/main/res/mipmap-$1/ic_launcher.png" public/app-icon.svg
+            rsvg-convert --width="$2" --height="$2" --background-color="#1C1410" --output="android/app/src/main/res/mipmap-$1/ic_launcher.png" public/app-icon.svg
             cp "android/app/src/main/res/mipmap-$1/ic_launcher.png" "android/app/src/main/res/mipmap-$1/ic_launcher_round.png"
           done
           mkdir -p android/app/src/main/res/drawable-nodpi
@@ -74,18 +74,39 @@ jobs:
           cp android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
           mkdir -p android/app/src/main/res/values
           cat > android/app/src/main/res/values/ic_launcher_background.xml <<'EOF'
-          <resources><color name="ic_launcher_background">#111318</color></resources>
+          <resources><color name="ic_launcher_background">#1C1410</color></resources>
           EOF
+
+      - name: Force launcher icon references in Android manifest
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+
+          manifest = "android/app/src/main/AndroidManifest.xml"
+          android_ns = "http://schemas.android.com/apk/res/android"
+          ET.register_namespace("android", android_ns)
+          tree = ET.parse(manifest)
+          application = tree.getroot().find("application")
+          if application is None:
+              raise SystemExit("AndroidManifest.xml has no application element")
+          application.set(f"{{{android_ns}}}icon", "@mipmap/ic_launcher")
+          application.set(f"{{{android_ns}}}roundIcon", "@mipmap/ic_launcher_round")
+          tree.write(manifest, encoding="utf-8", xml_declaration=True)
+          PY
+          grep -q 'android:icon="@mipmap/ic_launcher"' android/app/src/main/AndroidManifest.xml
+          grep -q 'android:roundIcon="@mipmap/ic_launcher_round"' android/app/src/main/AndroidManifest.xml
+          cat android/app/src/main/AndroidManifest.xml
 
       - name: Verify launcher icon resources
         run: |
-          grep -q 'android:icon="@mipmap/ic_launcher"' android/app/src/main/AndroidManifest.xml
-          test -s android/app/src/main/res/mipmap-mdpi/ic_launcher.png
-          test -s android/app/src/main/res/mipmap-hdpi/ic_launcher.png
-          test -s android/app/src/main/res/mipmap-xhdpi/ic_launcher.png
-          test -s android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png
-          test -s android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            test -s "android/app/src/main/res/mipmap-$density/ic_launcher.png"
+            test -s "android/app/src/main/res/mipmap-$density/ic_launcher_round.png"
+          done
           test -s android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+          test -s android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+          test -s android/app/src/main/res/drawable-nodpi/ic_launcher_foreground.png
+          test -s android/app/src/main/res/values/ic_launcher_background.xml
 
       - name: Run native protocol unit tests
         run: cd android && ./gradlew --no-daemon :pulsecast-capacitor-android-tv:testDebugUnitTest
@@ -93,10 +114,13 @@ jobs:
       - name: Assemble debug APK
         run: cd android && ./gradlew --no-daemon assembleDebug
 
-      - name: Verify APK
+      - name: Verify APK and packaged launcher icon
         run: |
-          test -s android/app/build/outputs/apk/debug/app-debug.apk
-          cp android/app/build/outputs/apk/debug/app-debug.apk android/app/build/outputs/apk/debug/TVWand-Remote.apk
+          apk=android/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk" | tee /tmp/apk-badging.txt
+          grep -q "application-icon" /tmp/apk-badging.txt
+          cp "$apk" android/app/build/outputs/apk/debug/TVWand-Remote.apk
           test -s android/app/build/outputs/apk/debug/TVWand-Remote.apk
           ls -lh android/app/build/outputs/apk/debug/TVWand-Remote.apk
 
