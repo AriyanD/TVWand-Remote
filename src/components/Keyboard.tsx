@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { useHoldRepeat } from '../hooks/useHoldRepeat';
-import { useRemote } from '../hooks/RemoteContext';
+import { useConnection, useRemote } from '../hooks/RemoteContext';
 import { cx } from '../lib/cx';
 import { LAYOUTS, LAYOUT_ORDER, SYMBOL_ROWS } from '../lib/layouts';
 import type { LayoutId } from '../lib/layouts';
@@ -79,6 +79,8 @@ interface KeyboardProps { compactWhenIdle?: boolean; expanded?: boolean; onActiv
 export function Keyboard({ compactWhenIdle = false, expanded = false, onActivate }: KeyboardProps = {}) {
   const compact = compactWhenIdle && !expanded;
   const remote = useRemote();
+  const connection = useConnection();
+  const connected = connection.status === 'connected';
   const [layoutId, setLayoutId] = useState<LayoutId>('en');
   const [shift, setShift] = useState(true);
   const [ctrl, setCtrl] = useState(false);
@@ -132,8 +134,8 @@ export function Keyboard({ compactWhenIdle = false, expanded = false, onActivate
           aria-label="Text to send to TV"
           value={textDraft}
           onChange={(event) => setTextDraft(event.target.value.slice(0, 512))}
-          placeholder={remote.capabilities.text ? 'Paste text here to send to TV…' : 'Text input unavailable'}
-          disabled={!remote.capabilities.text || sendingText}
+          placeholder={!connected ? 'Connect to a TV to send text…' : remote.capabilities.text ? 'Paste text here to send to TV…' : 'Text input unavailable'}
+          disabled={(connected && !remote.capabilities.text) || sendingText}
           rows={compact ? 1 : 2}
           maxLength={512}
           className="keyboard-paste-field min-h-10 min-w-0 flex-1 resize-none rounded-md border border-light-outline-variant bg-light-surface-container-highest px-2 py-1.5 font-body text-body-sm text-light-on-surface placeholder:text-light-on-surface-variant/60 focus:border-accent focus:outline-none disabled:opacity-40 dark:border-dark-outline-variant dark:bg-dark-surface-container-highest dark:text-dark-on-surface"
@@ -141,7 +143,7 @@ export function Keyboard({ compactWhenIdle = false, expanded = false, onActivate
         <button
           type="button"
           onClick={() => void submitText()}
-          disabled={!remote.capabilities.text || !textDraft.length || sendingText}
+          disabled={(connected && !remote.capabilities.text) || !textDraft.length || sendingText}
           className="min-w-[58px] rounded-md bg-light-primary px-2 font-label text-label-sm text-light-on-primary disabled:cursor-not-allowed disabled:opacity-40 dark:bg-dark-primary dark:text-dark-on-primary"
           aria-label="Send text to TV"
         >
