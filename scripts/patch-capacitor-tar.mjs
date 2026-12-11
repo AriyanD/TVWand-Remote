@@ -17,12 +17,14 @@ function patchFile(path, patches, label) {
 
   let changed = false;
   for (const { original, replacement, description } of patches) {
-    if (source.includes(original)) {
-      source = source.replace(original, replacement);
+    // Check the replacement first: some replacements contain their own anchor text,
+    // so checking the original first would re-apply them on every run.
+    if (source.includes(replacement)) {
+      console.log(`${description} is already applied.`);
+    } else if (source.includes(original)) {
+      source = source.replace(original, () => replacement);
       changed = true;
       console.log(`Applied ${description}.`);
-    } else if (source.includes(replacement)) {
-      console.log(`${description} is already applied.`);
     } else {
       throw new Error(
         `Unexpected ${label} contents; refusing to apply an unsafe patch (${description}).`,
@@ -100,6 +102,45 @@ patchFile(
                 }
             }`,
       description: 'Capacitor callback ID numeric validation and normalization',
+    },
+    {
+      original: `                String pluginId = postData.getString("pluginId");
+                String methodName = postData.getString("methodName");`,
+      replacement: `                // These values are echoed back to the WebView in the response message, so only
+                // accept plain identifiers (plugin names and Java method names).
+                String pluginId = requireSafeIdentifier(postData.getString("pluginId"), "plugin ID");
+                String methodName = requireSafeIdentifier(postData.getString("methodName"), "method name");`,
+      description: 'Capacitor plugin ID and method name validation',
+    },
+    {
+      original: '    private void legacySendResponseMessage(PluginResult data) {',
+      replacement: `    private static String requireSafeIdentifier(String value, String fieldName) {
+        if (value == null || value.isEmpty() || value.length() > 128) {
+            throw new IllegalArgumentException("Invalid Capacitor " + fieldName);
+        }
+        // Rebuild the value character by character from an explicit allowlist so that
+        // nothing outside [A-Za-z0-9_$.-] can ever reach the WebView.
+        StringBuilder safe = new StringBuilder(value.length());
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            boolean allowed =
+                (c >= 'a' && c <= 'z') ||
+                (c >= 'A' && c <= 'Z') ||
+                (c >= '0' && c <= '9') ||
+                c == '_' ||
+                c == '$' ||
+                c == '.' ||
+                c == '-';
+            if (!allowed) {
+                throw new IllegalArgumentException("Invalid Capacitor " + fieldName);
+            }
+            safe.append(c);
+        }
+        return safe.toString();
+    }
+
+    private void legacySendResponseMessage(PluginResult data) {`,
+      description: 'Capacitor identifier allowlist helper',
     },
   ],
   'Capacitor Android MessageHandler',
