@@ -27,6 +27,9 @@ export class ConnectionManager {
   private drivers = new Map<TvProtocol, TvDriver>();
   private listeners = new Set<() => void>();
   private activeDriver: TvDriver | null = null;
+  /** The TV whose link dropped most recently (cleared by any user-driven connect / disconnect). */
+  private lostDevice: TvDevice | null = null;
+  private lostAt = 0;
   private activeClient: RemoteClient = {
     capabilities: NO_CAPABILITIES,
     sendAction: () => undefined,
@@ -124,6 +127,7 @@ export class ConnectionManager {
       throw new Error(`${driver.displayName} does not support ${device.transport} in this build.`);
     }
 
+    this.lostDevice = null;
     this.publish({ status: 'connecting', message: `Connecting to ${device.name}…` });
     try {
       const client = await driver.connect(device, signal);
@@ -149,6 +153,8 @@ export class ConnectionManager {
   handleConnectionLost(reason?: string): void {
     // A discovery scan flips the status to 'discovering' even while a TV is connected, so key off the driver.
     if (!this.activeDriver) return;
+    this.lostDevice = this.snapshot.device;
+    this.lostAt = Date.now();
     this.activeDriver = null;
     this.activeClient = { capabilities: NO_CAPABILITIES, sendAction: () => undefined, sendKey: () => undefined, sendText: async () => undefined, movePointer: () => undefined, click: () => undefined, startVoice: async () => undefined, stopVoice: async () => undefined };
     this.publish({
@@ -156,6 +162,17 @@ export class ConnectionManager {
       device: null,
       message: reason ? `TV connection lost: ${reason}` : 'TV connection lost. Reconnect to continue.',
     });
+  }
+
+  /**
+   * The TV whose link dropped at or after `since` (epoch ms), once. Used to restore a link that died while the
+   * app was in the background, where wake locks are deliberately no longer held to save battery.
+   */
+  takeLostDevice(since: number): TvDevice | null {
+    const device = this.lostDevice;
+    if (!device || this.lostAt < since) return null;
+    this.lostDevice = null;
+    return device;
   }
 
   /** The link dropped but the driver is retrying by itself: keep the client, show progress instead of "lost". */
@@ -171,6 +188,7 @@ export class ConnectionManager {
   }
 
   async disconnect(): Promise<void> {
+    this.lostDevice = null;
     try {
       await this.activeDriver?.disconnect?.();
     } finally {
