@@ -17,6 +17,10 @@ const ACTIVE_COLOR = { r: 249, g: 115, b: 22, a: 0.95 };
 const TAP_MAX_MS = 220;
 const TAP_MAX_DISTANCE = 6;
 const TRAIL_LIFETIME_MS = 680;
+// A 3x/4x canvas multiplies fill cost for no visible gain on a decorative dot lattice.
+const MAX_CANVAS_DPR = 2;
+// Below this a dot is visually identical to the resting state, so the animation may stop.
+const IDLE_INTENSITY = 0.004;
 const POINTER_FALLBACK = 'The current TV connection does not support mouse-pointer movement or trackpad clicks. Use the on-screen D-pad and OK button to navigate the TV instead.';
 
 interface Dot {
@@ -49,6 +53,8 @@ export function Padmouse({ onUse }: { onUse?: () => void } = {}) {
   const surfaceRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const trail = useRef<Array<{ x: number; y: number; time: number }>>([]);
+  // Set by the canvas effect: restarts the render loop, which otherwise sleeps while nothing is animating.
+  const wakeRender = useRef<() => void>(() => undefined);
   const gesture = useRef({ down: false, lastX: 0, lastY: 0, lastMoveAt: 0, startX: 0, startY: 0, startT: 0, moved: 0 });
 
   // Integrate gyro angular velocity through the dedicated air-mouse engine.
@@ -171,7 +177,7 @@ export function Padmouse({ onUse }: { onUse?: () => void } = {}) {
 
     const buildGrid = () => {
       const rect = surface.getBoundingClientRect();
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = Math.min(window.devicePixelRatio || 1, MAX_CANVAS_DPR);
       width = Math.max(1, rect.width);
       height = Math.max(1, rect.height);
       canvas.width = Math.floor(width * dpr);
@@ -195,10 +201,15 @@ export function Padmouse({ onUse }: { onUse?: () => void } = {}) {
     };
 
     const render = () => {
+      raf = 0;
       ctx.clearRect(0, 0, width, height);
       const now = performance.now();
       const activeTrail = trail.current.filter((point) => now - point.time < TRAIL_LIFETIME_MS);
       trail.current = activeTrail;
+      let animating = activeTrail.length > 0;
+      const lit: Dot[] = [];
+      // All resting dots share one colour: draw them as a single path instead of ~1700 separate fills.
+      ctx.beginPath();
       for (const dot of dots) {
         let target = 0;
         for (const point of activeTrail) {
@@ -211,6 +222,18 @@ export function Padmouse({ onUse }: { onUse?: () => void } = {}) {
           }
         }
         dot.intensity += (target - dot.intensity) * 0.24;
+        if (target === 0 && dot.intensity < IDLE_INTENSITY) dot.intensity = 0;
+        if (dot.intensity === 0) {
+          ctx.moveTo(dot.x + BASE_RADIUS, dot.y);
+          ctx.arc(dot.x, dot.y, BASE_RADIUS, 0, Math.PI * 2);
+        } else {
+          animating = true;
+          lit.push(dot);
+        }
+      }
+      ctx.fillStyle = `rgba(${BASE_COLOR.r}, ${BASE_COLOR.g}, ${BASE_COLOR.b}, ${BASE_COLOR.a.toFixed(3)})`;
+      ctx.fill();
+      for (const dot of lit) {
         const k = dot.intensity;
         const radius = BASE_RADIUS + (MAX_RADIUS - BASE_RADIUS) * k;
         const r = Math.round(BASE_COLOR.r + (ACTIVE_COLOR.r - BASE_COLOR.r) * k);
@@ -237,16 +260,25 @@ export function Padmouse({ onUse }: { onUse?: () => void } = {}) {
         ctx.lineWidth = 1.25;
         ctx.stroke();
       }
-      raf = requestAnimationFrame(render);
+      // On-demand loop: keep drawing only while something is still animating, then sleep until the next touch.
+      if (animating) schedule();
     };
 
-    const observer = new ResizeObserver(buildGrid);
+    // Request at most one frame; called again by track() on touch and after a resize.
+    const schedule = () => {
+      if (!raf) raf = requestAnimationFrame(render);
+    };
+    wakeRender.current = schedule;
+
+    const observer = new ResizeObserver(() => { buildGrid(); schedule(); });
     observer.observe(surface);
     buildGrid();
-    raf = requestAnimationFrame(render);
+    schedule();
 
     return () => {
+      wakeRender.current = () => undefined;
       cancelAnimationFrame(raf);
+      raf = 0;
       observer.disconnect();
     };
   }, []);
@@ -262,6 +294,7 @@ export function Padmouse({ onUse }: { onUse?: () => void } = {}) {
       points.push({ x, y, time: now });
       if (points.length > 180) points.splice(0, points.length - 180);
     }
+    wakeRender.current();
   };
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
