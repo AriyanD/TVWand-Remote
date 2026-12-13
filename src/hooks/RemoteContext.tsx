@@ -113,6 +113,36 @@ export function RemoteProvider({ client, children }: { client?: RemoteClient; ch
     };
   }, [attemptAutoConnect, appSettings.autoConnectLastDevice]);
 
+  // The connection service no longer keeps the CPU awake in the background (battery), so a link can die while the
+  // phone sleeps. Restore it once when the app comes back instead of leaving the user on "connection lost".
+  useEffect(() => {
+    if (Capacitor.getPlatform() !== 'android' || !appSettings.autoConnectLastDevice) return;
+    let hiddenAt = document.visibilityState === 'hidden' ? Date.now() : 0;
+    let resumedAt = 0;
+    const restore = () => {
+      if (!hiddenAt || document.visibilityState !== 'visible' || autoConnectInFlight.current) return;
+      if (connectionManager.getSnapshot().status !== 'disconnected') return;
+      const lost = connectionManager.takeLostDevice(hiddenAt);
+      if (!lost) return;
+      autoConnectInFlight.current = true;
+      void connectionManager.connect(lost, false).catch((error) => {
+        console.info('[PulseCast] Could not restore the TV connection after returning to the app:', error);
+      }).finally(() => { autoConnectInFlight.current = false; });
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
+      resumedAt = Date.now();
+      restore();
+    };
+    // The "connection lost" event can arrive just after the app is visible again.
+    const unsubscribe = connectionManager.subscribe(() => { if (Date.now() - resumedAt < 5000) restore(); });
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      unsubscribe();
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [appSettings.autoConnectLastDevice]);
+
   const show = useCallback((text: string) => {
     setFeedback({ text, visible: true });
     window.clearTimeout(timer.current);
