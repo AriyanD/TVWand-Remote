@@ -990,6 +990,19 @@ public class AndroidTvRemotePlugin extends Plugin {
         return "Please try again.";
     }
 
+    // Let the connection service hold wake / Wi-Fi locks only while the app is actually in use.
+    @Override
+    protected void handleOnResume() {
+        super.handleOnResume();
+        RemoteConnectionService.setInteractive(true);
+    }
+
+    @Override
+    protected void handleOnPause() {
+        super.handleOnPause();
+        RemoteConnectionService.setInteractive(false);
+    }
+
     // Keep active sockets while the foreground service owns the connection; otherwise release plugin resources.
     @Override
     protected void handleOnDestroy() {
