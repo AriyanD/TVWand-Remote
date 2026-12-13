@@ -888,6 +888,18 @@ public class BluetoothHidPlugin extends Plugin {
     }
 
     @Override
+    protected void handleOnResume() {
+        super.handleOnResume();
+        RemoteConnectionService.setInteractive(true);
+    }
+
+    @Override
+    protected void handleOnPause() {
+        super.handleOnPause();
+        RemoteConnectionService.setInteractive(false);
+    }
+
+    @Override
     protected void handleOnDestroy() {
         if (!RemoteConnectionService.isKeepingConnection()) {
             userDisconnected = true;
