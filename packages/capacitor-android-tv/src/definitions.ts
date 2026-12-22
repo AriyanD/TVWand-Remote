@@ -44,6 +44,11 @@ export interface BluetoothHidPlugin {
   /** `discoverable: false` only readies the HID profile (used before reconnecting to an already-paired TV). */
   start(options?: { discoverable?: boolean }): Promise<{ started: boolean; message: string }>;
   listPairedDevices(): Promise<{ devices: BluetoothHidDeviceInfo[]; registered: boolean }>;
+  startScan(): Promise<void>;
+  stopScan(): Promise<void>;
+  pair(options: { address: string }): Promise<void>;
+  addListener(eventName: 'bluetoothDeviceFound', listenerFunc: (event: { address: string; name: string; bonded: boolean }) => void): Promise<{ remove(): Promise<void> }>;
+  addListener(eventName: 'bluetoothScanFinished', listenerFunc: () => void): Promise<{ remove(): Promise<void> }>;
   connect(options: { address: string }): Promise<{ connecting: boolean; connected: boolean }>;
   disconnect(): Promise<void>;
   sendAction(options: { action: string }): Promise<void>;
