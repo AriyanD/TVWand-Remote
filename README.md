@@ -34,32 +34,36 @@ The app includes a touch trackpad, optional gyroscope-powered Motion mouse, on-s
 
 
 
-## 💜 Support TVWand Remote
-
-TVWand Remote is free and built in spare time. If it helps you control your TV and you would like to support further development:
+<a id="support"></a>
 
 <div align="center" dir="ltr">
+
+### 💜 Support TVWand Remote
+
+<sub dir="ltr">TVWand Remote is free and built in spare time. If it helps you control your TV and you would like to support further development:</sub>
+
+<sub dir="ltr">⭐ Can't donate? You can still support TVWand Remote by starring this repository, sharing the project with someone who may find it useful, or reporting a bug. Every bit of support helps!</sub>
 
 <table width="100%">
 <tr>
 <td width="33%" align="center" valign="top">
 
 <b dir="ltr">USDT · TRC-20</b><br><sub dir="ltr">TRON network</sub><br>&nbsp;<br>
-<img src="docs/QR/Tron.jpg" width="220" height="220" alt="TRON donation QR"><br>&nbsp;<br>
+<img src="docs/QR/Tron.jpg" width="240" height="240" alt="TRON donation QR"><br>&nbsp;<br>
 <sub><sub>TA1Sy5jxd1EM6tMiuAV186ginYpVCdE6TP</sub></sub>
 
 </td>
 <td width="33%" align="center" valign="top">
 
 <b dir="ltr">BNB · BEP-20</b><br><sub dir="ltr">BNB Smart Chain</sub><br>&nbsp;<br>
-<img src="docs/QR/BNB.jpg" width="220" height="220" alt="BNB Smart Chain donation QR"><br>&nbsp;<br>
+<img src="docs/QR/BNB.jpg" width="240" height="240" alt="BNB Smart Chain donation QR"><br>&nbsp;<br>
 <sub><sub>0x8417CBbeafDB90Cd92105DEA44eEEb2434901b39</sub></sub>
 
 </td>
 <td width="33%" align="center" valign="top">
 
 <b dir="ltr">Rial · CoffeeBede</b><br><sub dir="ltr">Donate in rials</sub><br>&nbsp;<br>
-<a href="https://www.coffeebede.com/ariyand"><img src="docs/QR/coffeebede.png" width="220" height="220" alt="CoffeeBede donation QR"></a><br>&nbsp;<br>
+<a href="https://www.coffeebede.com/ariyand"><img src="docs/QR/coffeebede.png" width="240" height="240" alt="CoffeeBede donation QR"></a><br>&nbsp;<br>
 <a href="https://www.coffeebede.com/ariyand"><b dir="ltr">☕ Buy me a coffee</b></a>
 
 </td>
@@ -69,8 +73,6 @@ TVWand Remote is free and built in spare time. If it helps you control your TV a
 <sub dir="ltr">⚠️ Always choose the matching network in your wallet; a transfer on the wrong network can be lost.</sub>
 
 </div>
-
-Support is entirely optional. Starring the repository, reporting bugs and sharing the app also help. 💜
 
 ## What you can do
 
@@ -232,43 +234,3 @@ Do not include pairing codes, private keys, credentials or other secrets in an i
 ---
 
 <p align="center">Made for a better way to control your TV — with the phone already in your hand.</p>
-
-
-## 💜 Support TVWand Remote
-
-TVWand Remote is free and built in spare time. If it helps you control your TV and you would like to support further development:
-
-<div align="center" dir="ltr">
-
-<table width="100%">
-<tr>
-<td width="33%" align="center" valign="top">
-
-<b dir="ltr">USDT · TRC-20</b><br><sub dir="ltr">TRON network</sub><br>&nbsp;<br>
-<img src="docs/QR/Tron.jpg" width="220" height="220" alt="TRON donation QR"><br>&nbsp;<br>
-<sub><sub>TA1Sy5jxd1EM6tMiuAV186ginYpVCdE6TP</sub></sub>
-
-</td>
-<td width="33%" align="center" valign="top">
-
-<b dir="ltr">BNB · BEP-20</b><br><sub dir="ltr">BNB Smart Chain</sub><br>&nbsp;<br>
-<img src="docs/QR/BNB.jpg" width="220" height="220" alt="BNB Smart Chain donation QR"><br>&nbsp;<br>
-<sub><sub>0x8417CBbeafDB90Cd92105DEA44eEEb2434901b39</sub></sub>
-
-</td>
-<td width="33%" align="center" valign="top">
-
-<b dir="ltr">Rial · CoffeeBede</b><br><sub dir="ltr">Donate in rials</sub><br>&nbsp;<br>
-<a href="https://www.coffeebede.com/ariyand"><img src="docs/QR/coffeebede.png" width="220" height="220" alt="CoffeeBede donation QR"></a><br>&nbsp;<br>
-<a href="https://www.coffeebede.com/ariyand"><b dir="ltr">☕ Buy me a coffee</b></a>
-
-</td>
-</tr>
-</table>
-
-<sub dir="ltr">⚠️ Always choose the matching network in your wallet; a transfer on the wrong network can be lost.</sub>
-
-</div>
-
-Support is entirely optional. Starring the repository, reporting bugs and sharing the app also help. 💜
-
