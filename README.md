@@ -77,8 +77,8 @@ The app includes a touch trackpad, optional gyroscope-powered Motion mouse, on-s
 ## What you can do
 
 - **Navigate your TV:** D-pad, OK, Back, Home, Menu and supported system shortcuts.
-- **Use your phone as a touchpad:** move the TV pointer and click through Bluetooth HID.
-- **Control the pointer with motion:** optionally steer the pointer by moving your phone, with calibration and controls for direction, sensitivity, smoothing and dead zones.
+- **Use your phone as a touchpad:** discover and pair Bluetooth HID devices from the app, then move the TV pointer and click.
+- **Control the pointer with motion:** optionally steer the pointer by moving your phone, with calibration, Hold to move, Precision assist, and controls for direction, sensitivity, smoothing and dead zones.
 - **Type from your phone:** use the on-screen keyboard to enter text on supported connections.
 - **Control playback and sound:** media, volume and channel commands where the TV protocol or HID host supports them.
 - **Reconnect more easily:** save devices and optionally reconnect to the last-used TV when the app opens.
@@ -101,7 +101,7 @@ The connection method matters: Wi-Fi Remote v2 and Bluetooth HID have different 
 
 ### Important compatibility notes
 
-- **Bluetooth HID requires Android 9 or later** and a phone whose Bluetooth stack exposes the HID Device profile. Pair the phone from the TV's Bluetooth settings; the app cannot silently pair devices or guarantee that every TV accepts a generic keyboard/mouse.
+- **Bluetooth HID requires Android 9 or later** and a phone whose Bluetooth stack exposes the HID Device profile. On supported Android versions, scan for nearby devices in the app and tap a result to start Android's system pairing flow. Some TVs still require you to open their Bluetooth settings and confirm or initiate pairing manually. The app cannot silently pair devices or guarantee that every TV accepts a generic keyboard/mouse.
 - **Samsung Tizen, LG webOS and Amazon Fire TV do not yet have dedicated Wi-Fi drivers** in this project. A TV may still accept the generic Bluetooth HID connection, but that is different from native platform integration.
 - **The Android TV Remote v2 driver does not provide mouse-pointer control.** The app explains or disables controls that the active connection cannot support.
 - **Voice input is only available when Android TV Remote v2 and the TV negotiate voice support.** Generic Bluetooth HID cannot carry microphone audio.
@@ -109,7 +109,7 @@ The connection method matters: Wi-Fi Remote v2 and Bluetooth HID have different 
 
 ## Download and install
 
-The current stable release is **v1.0.0**.
+The current stable release is **v1.0.3**. The upcoming **v1.1.0** release adds in-app Bluetooth device discovery and pairing, plus more precise motion-pointer controls.
 
 - [Open GitHub Releases to download the latest TVWand Remote APK](https://github.com/AriyanD/TVWand-Remote/releases)
 
@@ -123,7 +123,7 @@ The app's in-app update check reads the latest stable GitHub Release from this p
 2. Tap the connection/device area at the top of the remote.
 3. Choose **Wi-Fi** for Android TV / Google TV or Roku, or **Bluetooth** for a TV/computer that accepts Bluetooth keyboard and mouse devices.
 4. For Android TV Remote v2, approve pairing on the TV and enter the six-character code shown on its screen.
-5. For Bluetooth HID, enable Bluetooth remote mode in the app, then open the TV's Bluetooth settings and pair with the phone.
+5. For Bluetooth HID, enable Bluetooth remote mode, choose **Scan for new devices**, and tap the TV when it appears. Complete any Android or TV pairing prompt. If discovery is unavailable on your TV, use the TV's Bluetooth settings to pair with the phone, then refresh paired devices.
 6. Use the D-pad and keyboard for navigation and text. When the connected host supports a pointer, use the touchpad or enable Motion mouse.
 
 For Wi-Fi discovery, the phone and TV normally need to be on the same local network. If multicast discovery is blocked, the app provides manual IP entry where supported.
@@ -138,6 +138,8 @@ The motion settings include:
 - Axis swapping and direction inversion.
 - Sensitivity, dead zone and smoothing controls.
 - Calibration and live sensor diagnostics.
+- **Hold to move** to steer only while pressing the touch surface, while a quick tap remains a click.
+- **Precision assist** to slow and steady small movements when aiming at small targets.
 
 Motion mouse only sends pointer movement when the active connection supports a pointer. It does not add pointer support to Android TV Remote v2 or to a TV protocol that lacks mouse input.
 
