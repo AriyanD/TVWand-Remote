@@ -16,6 +16,7 @@ const BASE_COLOR = { r: 156, g: 163, b: 175, a: 0.3 };
 const ACTIVE_COLOR = { r: 249, g: 115, b: 22, a: 0.95 };
 const TAP_MAX_MS = 220;
 const TAP_MAX_DISTANCE = 6;
+const SWIPE_STEP_PX = 28;
 const TRAIL_LIFETIME_MS = 680;
 // A 3x/4x canvas multiplies fill cost for no visible gain on a decorative dot lattice.
 const MAX_CANVAS_DPR = 2;
@@ -49,13 +50,15 @@ export function Padmouse({ onUse }: { onUse?: () => void } = {}) {
   const remote = useRemote();
   const { settings: appSettings } = useAppSettings();
   const pointerSupported = remote.capabilities.pointer;
+  const dpadSwipeMode = !pointerSupported && remote.capabilities.dpad;
+  const padActive = pointerSupported || dpadSwipeMode;
   const [motionMode, setMotionMode] = useState(false);
   const surfaceRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const trail = useRef<Array<{ x: number; y: number; time: number }>>([]);
   // Set by the canvas effect: restarts the render loop, which otherwise sleeps while nothing is animating.
   const wakeRender = useRef<() => void>(() => undefined);
-  const gesture = useRef({ down: false, lastX: 0, lastY: 0, lastMoveAt: 0, startX: 0, startY: 0, startT: 0, moved: 0 });
+  const gesture = useRef({ down: false, lastX: 0, lastY: 0, lastMoveAt: 0, startX: 0, startY: 0, startT: 0, moved: 0, accumX: 0, accumY: 0, swiped: false });
 
   // Integrate gyro angular velocity through the dedicated air-mouse engine.
   const remoteRef = useRef(remote);
@@ -299,7 +302,7 @@ export function Padmouse({ onUse }: { onUse?: () => void } = {}) {
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest('button')) return;
-    if (!pointerSupported) { remote.unsupported('Trackpad unavailable', POINTER_FALLBACK); return; }
+    if (!padActive) { remote.unsupported('Trackpad unavailable', POINTER_FALLBACK); return; }
     // Pointer capture keeps reporting relative movement even when the finger leaves the pad.
     // Do not clamp these deltas to the visual edge: captured movement remains continuous.
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -316,11 +319,14 @@ export function Padmouse({ onUse }: { onUse?: () => void } = {}) {
       startY: e.clientY,
       startT: performance.now(),
       moved: 0,
+      accumX: 0,
+      accumY: 0,
+      swiped: false,
     };
   };
 
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    if (!pointerSupported || motionMode || (e.target as HTMLElement).closest('button')) return;
+    if (!padActive || motionMode || (e.target as HTMLElement).closest('button')) return;
     track(e);
     const g = gesture.current;
     if (!g.down) return;
@@ -332,6 +338,23 @@ export function Padmouse({ onUse }: { onUse?: () => void } = {}) {
     const elapsed = Math.max(8, Math.min(80, now - g.lastMoveAt));
     g.lastMoveAt = now;
     g.moved = Math.max(g.moved, Math.hypot(e.clientX - g.startX, e.clientY - g.startY));
+    if (dpadSwipeMode) {
+      g.accumX += dx;
+      g.accumY += dy;
+      if (Math.abs(g.accumX) >= SWIPE_STEP_PX || Math.abs(g.accumY) >= SWIPE_STEP_PX) {
+        if (Math.abs(g.accumX) >= Math.abs(g.accumY)) {
+          remote.action(g.accumX > 0 ? 'right' : 'left');
+          g.accumX = 0;
+          g.accumY = 0;
+        } else {
+          remote.action(g.accumY > 0 ? 'down' : 'up');
+          g.accumX = 0;
+          g.accumY = 0;
+        }
+        g.swiped = true;
+      }
+      return;
+    }
     if (dx || dy) {
       // Fast swipes gain extra reach; slow movements keep the base gain for accurate placement.
       const speed = Math.hypot(dx, dy) / elapsed; // CSS pixels per millisecond
@@ -350,15 +373,18 @@ export function Padmouse({ onUse }: { onUse?: () => void } = {}) {
   };
 
   const endGesture = (cancelled: boolean) => {
-    if (!pointerSupported) return;
+    if (!padActive) return;
     const g = gesture.current;
     if (g.down && !cancelled) {
       if (motionMode) {
         // In air-mouse mode the pad is a click surface only: finger contact never moves the cursor.
         if (!motionSettings.holdToMove || performance.now() - gesture.current.startT < TAP_MAX_MS) remote.click('left');
       } else {
-        const isTap = performance.now() - g.startT < TAP_MAX_MS && g.moved < TAP_MAX_DISTANCE;
-        if (isTap) remote.click('left');
+        const isTap = performance.now() - g.startT < TAP_MAX_MS && g.moved < TAP_MAX_DISTANCE && !g.swiped;
+        if (isTap) {
+          if (dpadSwipeMode) remote.action('ok');
+          else remote.click('left');
+        }
       }
     }
     if (g.down && motionMode) {
@@ -370,8 +396,8 @@ export function Padmouse({ onUse }: { onUse?: () => void } = {}) {
 
   return (
     <section
-      aria-label="Trackpad"
-      className={cx('relative h-full min-h-0 w-full overflow-hidden rounded-lg border border-light-outline-variant bg-light-surface-container-low dark:border-dark-outline-variant dark:bg-dark-surface-container-low', !pointerSupported && 'opacity-50')}
+      aria-label={dpadSwipeMode ? 'Trackpad D-pad navigation' : 'Trackpad'}
+      className={cx('relative h-full min-h-0 w-full overflow-hidden rounded-lg border border-light-outline-variant bg-light-surface-container-low dark:border-dark-outline-variant dark:bg-dark-surface-container-low', !padActive && 'opacity-50')}
     >
       <div
         ref={surfaceRef}
@@ -384,7 +410,7 @@ export function Padmouse({ onUse }: { onUse?: () => void } = {}) {
         <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
         <div className="pointer-events-none absolute left-3 top-2 flex items-center gap-gutter-xs rounded-full border border-light-outline-variant bg-light-surface-container px-gutter-sm py-gutter-xs opacity-85 dark:border-dark-outline-variant dark:bg-dark-surface-container">
           <Icon name="touch_app" size={14} className="text-light-primary dark:text-dark-primary" />
-          <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Trackpad</span>
+          <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{dpadSwipeMode ? 'Trackpad · D-pad' : 'Trackpad'}</span>
         </div>
         <FeedbackPill />
         <div className="absolute right-3 top-2 z-10 flex items-center gap-1.5">
@@ -420,10 +446,14 @@ export function Padmouse({ onUse }: { onUse?: () => void } = {}) {
               onPointerUp={() => motionRef.current?.release()}
               onPointerCancel={() => motionRef.current?.release()}
               onPointerLeave={(e) => { if (e.buttons) motionRef.current?.release(); }}
-              onClick={() => pointerSupported ? remote.click(side) : remote.unsupported('Trackpad unavailable', POINTER_FALLBACK)}
-              className={cx("font-label text-label-sm text-light-on-surface-variant transition-colors duration-key-press hover:bg-light-surface-container active:bg-light-surface-container-high focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container dark:active:bg-dark-surface-container-high", !pointerSupported && "cursor-not-allowed")}
+              onClick={() => {
+                if (pointerSupported) remote.click(side);
+                else if (dpadSwipeMode) remote.action(side === 'left' ? 'ok' : 'back');
+                else remote.unsupported('Trackpad unavailable', POINTER_FALLBACK);
+              }}
+              className={cx("font-label text-label-sm text-light-on-surface-variant transition-colors duration-key-press hover:bg-light-surface-container active:bg-light-surface-container-high focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container dark:active:bg-dark-surface-container-high", !padActive && "cursor-not-allowed")}
             >
-              {side === 'left' ? 'Left Click' : 'Right Click'}
+              {dpadSwipeMode ? (side === 'left' ? 'OK' : 'Back') : (side === 'left' ? 'Left Click' : 'Right Click')}
             </button>
           ))}
         </div>
