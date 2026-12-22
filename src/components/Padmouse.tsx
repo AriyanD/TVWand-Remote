@@ -21,7 +21,7 @@ const TRAIL_LIFETIME_MS = 680;
 const MAX_CANVAS_DPR = 2;
 // Below this a dot is visually identical to the resting state, so the animation may stop.
 const IDLE_INTENSITY = 0.004;
-const POINTER_FALLBACK = 'The current TV connection does not support mouse-pointer movement or trackpad clicks. Use the on-screen D-pad and OK button to navigate the TV instead.';
+const POINTER_FALLBACK = 'The current TV connection does not support mouse-pointer movement or trackpad clicks. For a mouse, connect over Bluetooth; over Wi-Fi use the on-screen D-pad and OK button.';
 
 interface Dot {
   x: number;
@@ -304,8 +304,9 @@ export function Padmouse({ onUse }: { onUse?: () => void } = {}) {
     // Do not clamp these deltas to the visual edge: captured movement remains continuous.
     e.currentTarget.setPointerCapture(e.pointerId);
     onUse?.();
-    if (motionMode) motionRef.current?.freeze();
-    else track(e);
+    if (!motionMode) track(e);
+    else if (motionSettings.holdToMove) motionRef.current?.engage(TAP_MAX_MS);
+    else motionRef.current?.freeze();
     gesture.current = {
       down: true,
       lastX: e.clientX,
@@ -354,13 +355,16 @@ export function Padmouse({ onUse }: { onUse?: () => void } = {}) {
     if (g.down && !cancelled) {
       if (motionMode) {
         // In air-mouse mode the pad is a click surface only: finger contact never moves the cursor.
-        remote.click('left');
+        if (!motionSettings.holdToMove || performance.now() - gesture.current.startT < TAP_MAX_MS) remote.click('left');
       } else {
         const isTap = performance.now() - g.startT < TAP_MAX_MS && g.moved < TAP_MAX_DISTANCE;
         if (isTap) remote.click('left');
       }
     }
-    if (g.down && motionMode) motionRef.current?.release();
+    if (g.down && motionMode) {
+      motionRef.current?.disengage();
+      if (!motionSettings.holdToMove) motionRef.current?.release();
+    }
     g.down = false;
   };
 
@@ -396,7 +400,7 @@ export function Padmouse({ onUse }: { onUse?: () => void } = {}) {
             )}
           >
             <Icon name="screen_rotation" size={15} />
-            {motionMode ? 'Aim · tap to click' : 'Motion mouse'}
+            {motionMode ? (motionSettings.holdToMove ? 'Hold to aim' : 'Aim · tap to click') : 'Motion mouse'}
           </button>
           <button type="button" aria-label="Motion mouse settings" title="Motion mouse settings" onClick={() => setSettingsOpen(true)} className="flex h-8 w-8 items-center justify-center rounded-full border border-light-outline-variant bg-light-surface-container text-light-on-surface-variant dark:border-dark-outline-variant dark:bg-dark-surface-container dark:text-dark-on-surface-variant">
             <Icon name="tune" size={16} />
@@ -406,12 +410,16 @@ export function Padmouse({ onUse }: { onUse?: () => void } = {}) {
 
       <MotionSettingsDialog open={settingsOpen} settings={motionSettings} onChange={updateMotionSettings} onCalibrate={recalibrateMotion} motionActive={motionMode} calibrationStatus={calibrationStatus} readSensors={readMotionSensors} readMotion={readMotion} setTvOutput={setTvOutput} onClose={() => setSettingsOpen(false)} />
 
-      {!motionMode && (
-        <div className="absolute inset-x-0 bottom-0 z-10 grid h-8 grid-cols-2 divide-x divide-light-outline-variant/70 border-t border-light-outline-variant/70 bg-light-surface-container/85 dark:divide-dark-outline-variant/70 dark:border-dark-outline-variant/70 dark:bg-dark-surface-container/85">
+      <div className="absolute inset-x-0 bottom-0 z-10 grid h-8 grid-cols-2 divide-x divide-light-outline-variant/70 border-t border-light-outline-variant/70 bg-light-surface-container/85 dark:divide-dark-outline-variant/70 dark:border-dark-outline-variant/70 dark:bg-dark-surface-container/85">
           {(['left', 'right'] as const).map((side) => (
             <button
               key={side}
               type="button"
+              // Freeze the air mouse while a button is pressed so the click lands where you aimed.
+              onPointerDown={() => motionRef.current?.freeze()}
+              onPointerUp={() => motionRef.current?.release()}
+              onPointerCancel={() => motionRef.current?.release()}
+              onPointerLeave={(e) => { if (e.buttons) motionRef.current?.release(); }}
               onClick={() => pointerSupported ? remote.click(side) : remote.unsupported('Trackpad unavailable', POINTER_FALLBACK)}
               className={cx("font-label text-label-sm text-light-on-surface-variant transition-colors duration-key-press hover:bg-light-surface-container active:bg-light-surface-container-high focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container dark:active:bg-dark-surface-container-high", !pointerSupported && "cursor-not-allowed")}
             >
@@ -419,7 +427,6 @@ export function Padmouse({ onUse }: { onUse?: () => void } = {}) {
             </button>
           ))}
         </div>
-      )}
     </section>
   );
 }
