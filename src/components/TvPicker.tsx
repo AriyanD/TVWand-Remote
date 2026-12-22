@@ -33,6 +33,9 @@ export function TvPicker({ open, snapshot, onClose, onDisconnect }: TvPickerProp
   const [pin, setPin] = useState('');
   const [bluetoothMessage, setBluetoothMessage] = useState('');
 
+  const [scanning, setScanning] = useState(false);
+  const [found, setFound] = useState<Array<{ address: string; name: string; bonded: boolean }>>([]);
+
   const refresh = async () => {
     setBusy(true);
     setError('');
@@ -65,7 +68,57 @@ export function TvPicker({ open, snapshot, onClose, onDisconnect }: TvPickerProp
     }
   }, [open, transport]);
 
+  useEffect(() => {
+    if (!open || transport !== 'bluetooth' || Capacitor.getPlatform() !== 'android') return;
+    const foundListener = BluetoothHidRemote.addListener('bluetoothDeviceFound', (item) => {
+      if (!item.name) return;
+      setFound((list) => [...list.filter((entry) => entry.address !== item.address), item]);
+    });
+    const finishedListener = BluetoothHidRemote.addListener('bluetoothScanFinished', () => setScanning(false));
+    return () => {
+      void foundListener.then((listener) => listener.remove());
+      void finishedListener.then((listener) => listener.remove());
+      void BluetoothHidRemote.stopScan();
+      setScanning(false);
+      setFound([]);
+    };
+  }, [open, transport]);
+
   if (!open) return null;
+
+  const toggleScan = async () => {
+    setError('');
+    try {
+      if (scanning) {
+        await BluetoothHidRemote.stopScan();
+        setScanning(false);
+        return;
+      }
+      await BluetoothHidRemote.start({ discoverable: false });
+      setFound([]);
+      setScanning(true);
+      await BluetoothHidRemote.startScan();
+    } catch (reason) {
+      setScanning(false);
+      setError(reason instanceof Error ? reason.message : 'Bluetooth scan failed');
+    }
+  };
+
+  const pairAndConnect = async (item: { address: string; name: string }) => {
+    setBusy(true);
+    setError('');
+    setScanning(false);
+    try {
+      await BluetoothHidRemote.pair({ address: item.address });
+      setFound((list) => list.filter((entry) => entry.address !== item.address));
+      await refresh();
+      await connect({ id: 'bluetooth:' + item.address, name: item.name, protocol: 'generic', transport: 'bluetooth', host: item.address });
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Pairing failed');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const startBluetooth = async () => {
     setBusy(true);
@@ -157,6 +210,11 @@ export function TvPicker({ open, snapshot, onClose, onDisconnect }: TvPickerProp
         </header>
 
         <div className="flex flex-col gap-4 p-4">
+          {transport === 'bluetooth' && (
+            <p className="rounded-lg border border-yellow-500/50 bg-yellow-500/10 p-3 text-body-sm text-yellow-700 dark:text-yellow-300">
+              If the connection misbehaves or the mouse does not work properly, forget the pairing on both sides: remove this phone from the TV’s Bluetooth devices and remove the TV from the phone’s paired devices, then pair again.
+            </p>
+          )}
           {snapshot.device && (
             <div className="rounded-lg border border-light-outline-variant bg-light-surface-container p-3 dark:border-dark-outline-variant dark:bg-dark-surface-container">
               <p className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">Connected: {snapshot.device.name}</p>
@@ -199,10 +257,18 @@ export function TvPicker({ open, snapshot, onClose, onDisconnect }: TvPickerProp
             <section className="flex flex-col gap-2 rounded-xl border border-light-primary/40 bg-light-surface-container p-3 dark:border-dark-primary/40 dark:bg-dark-surface-container">
               <div>
                 <h3 className="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">Bluetooth HID (priority connection)</h3>
-                <p className="mt-1 text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Use this phone as a standard Bluetooth keyboard and mouse for a Smart TV or computer. For first-time pairing, make the phone discoverable and select it from the host device's Bluetooth settings. If you updated TVWand Remote and the cursor still does not respond, remove the phone from the TV Bluetooth list and remove the TV from Android paired devices, then pair again (the TV may cache the old HID mouse descriptor).</p>
+                <p className="mt-1 text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Use this phone as a standard Bluetooth keyboard and mouse for a Smart TV or computer. For first-time pairing, make the phone discoverable and select it from the host device's Bluetooth settings.</p>
               </div>
               <button type="button" disabled={busy} onClick={() => void startBluetooth()} className="rounded-lg bg-light-primary px-4 py-3 font-label text-label-md text-light-on-primary disabled:opacity-50 dark:bg-dark-primary dark:text-dark-on-primary">{busy ? 'Please wait…' : 'Enable Bluetooth remote mode'}</button>
               <button type="button" disabled={busy} onClick={() => void refresh()} className="rounded-lg border border-light-outline-variant px-4 py-2 font-label text-label-sm text-light-on-surface disabled:opacity-50 dark:border-dark-outline-variant dark:text-dark-on-surface">Refresh paired Bluetooth devices</button>
+              <button type="button" disabled={busy} onClick={() => void toggleScan()} className="rounded-lg border border-light-primary px-4 py-2 font-label text-label-sm text-light-primary disabled:opacity-50 dark:border-dark-primary dark:text-dark-primary">{scanning ? 'Stop scanning' : 'Scan for new devices'}</button>
+              {scanning && <p role="status" className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Searching… keep the TV’s Bluetooth menu open so it can be found.</p>}
+              {found.filter((item) => !item.bonded && !devices.some((device) => device.host === item.address)).map((item) => (
+                <button key={item.address} type="button" disabled={busy} onClick={() => void pairAndConnect(item)} className="rounded-lg border border-light-outline-variant p-3 text-left disabled:opacity-50 dark:border-dark-outline-variant">
+                  <span className="block font-label text-label-md text-light-on-surface dark:text-dark-on-surface">{item.name}</span>
+                  <span className="block text-body-sm text-light-on-surface-variant">{item.address} · tap to pair</span>
+                </button>
+              ))}
               {bluetoothMessage && <p role="status" className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{bluetoothMessage}</p>}
             </section>
           )}
@@ -223,7 +289,7 @@ export function TvPicker({ open, snapshot, onClose, onDisconnect }: TvPickerProp
 
           <div className="flex items-center justify-between">
             <h3 className="font-label text-label-lg text-light-on-surface dark:text-dark-on-surface">{transport === 'bluetooth' ? 'Paired Bluetooth' : 'Nearby Wi-Fi TVs'}</h3>
-            <button type="button" disabled={busy} onClick={() => void refresh()} className="rounded-md border border-light-outline-variant px-3 py-2 text-label-sm text-light-primary disabled:opacity-50 dark:border-dark-outline-variant dark:text-dark-primary">{busy ? 'Searching…' : 'Scan again'}</button>
+            <button type="button" disabled={busy} onClick={() => void refresh()} className="rounded-md border border-light-outline-variant px-3 py-2 text-label-sm text-light-primary disabled:opacity-50 dark:border-dark-outline-variant dark:text-dark-primary">{busy ? 'Please wait…' : transport === 'bluetooth' ? 'Refresh' : 'Scan again'}</button>
           </div>
           {devices.length ? devices.map((device) => (
             <button key={device.id} type="button" disabled={busy} onClick={() => void connect(device)} className="rounded-lg border border-light-outline-variant p-3 text-left hover:bg-light-surface-container dark:border-dark-outline-variant dark:hover:bg-dark-surface-container">

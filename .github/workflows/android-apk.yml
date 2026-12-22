@@ -236,17 +236,18 @@ jobs:
           retention-days: 30
 
       - name: Publish APK to GitHub Release
-        if: ${{ env.TVWAND_KEYSTORE_BASE64 != '' && env.TVWAND_KEYSTORE_PASSWORD != '' && env.TVWAND_KEY_ALIAS != '' && env.TVWAND_KEY_PASSWORD != '' && (startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/release/v1.0.3') }}
+        if: ${{ env.TVWAND_KEYSTORE_BASE64 != '' && env.TVWAND_KEYSTORE_PASSWORD != '' && env.TVWAND_KEY_ALIAS != '' && env.TVWAND_KEY_PASSWORD != '' && startsWith(github.ref, 'refs/tags/v') }}
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.3
+          tag_name: ${{ github.ref_name }}
           target_commitish: main
-          name: TVWand Remote v1.0.3
+          name: TVWand Remote ${{ github.ref_name }}
           body: |
             ## What's changed
-            - Reduced battery consumption through more efficient touchpad rendering and Android background connection handling.
-            - Improved connection restoration when returning to the app.
-            - Improved Android TV and Bluetooth HID lifecycle handling and power-lock management.
+            - Discover nearby Bluetooth devices and start system pairing directly from the app.
+            - Improve Bluetooth permission handling and connection setup across Android versions.
+            - Add Hold to move and Precision assist for more controlled motion-pointer aiming.
+            - Improve connection status feedback and Bluetooth pairing troubleshooting guidance.
           prerelease: false
           make_latest: true
           generate_release_notes: false

@@ -37,6 +37,7 @@ function RemoteScreen() {
             tvName={connection.device?.name ?? 'No device connected'}
             connectionLabel={connection.message}
             connected={connection.status === 'connected'}
+            linkState={connection.status === 'connecting' ? 'connecting' : connection.device ? 'connected' : 'disconnected'}
             onOpenConnection={() => setPickerOpen(true)}
             onOpenSettings={() => setSettingsOpen(true)}
           />

@@ -2,6 +2,10 @@ package com.pulsecast.tvbridge;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.IntentFilter;
+import android.location.LocationManager;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothHidDevice;
@@ -35,6 +39,12 @@ import java.util.concurrent.RejectedExecutionException;
         @Permission(alias = "bluetooth", strings = {
             Manifest.permission.BLUETOOTH_CONNECT,
             Manifest.permission.BLUETOOTH_ADVERTISE
+        }),
+        // Android 12+ needs BLUETOOTH_SCAN to discover devices; Android 11 and older need location.
+        @Permission(alias = "scan", strings = { Manifest.permission.BLUETOOTH_SCAN }),
+        @Permission(alias = "location", strings = {
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION
         })
     }
 )
@@ -490,6 +500,164 @@ public class BluetoothHidPlugin extends Plugin {
         }
     }
 
+    // ---- Discovery and pairing ------------------------------------------------------------
+
+    private static final long PAIR_TIMEOUT_MS = 45000;
+    private boolean scanReceiverRegistered = false;
+    private PluginCall pendingPairCall;
+    private String pendingPairAddress;
+    private final Runnable pairTimeout = () -> finishPair(false, "Pairing timed out.");
+
+    private final BroadcastReceiver scanReceiver = new BroadcastReceiver() {
+        @SuppressWarnings("deprecation")
+        @Override public void onReceive(Context context, Intent intent) {
+            String action = intent.getAction();
+            if (BluetoothAdapter.ACTION_DISCOVERY_FINISHED.equals(action)) {
+                notifyListeners("bluetoothScanFinished", new JSObject());
+                return;
+            }
+            BluetoothDevice device = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
+            if (device == null) return;
+            try {
+                if (BluetoothDevice.ACTION_FOUND.equals(action) || BluetoothDevice.ACTION_NAME_CHANGED.equals(action)) {
+                    JSObject item = new JSObject();
+                    String name = device.getName();
+                    item.put("address", device.getAddress());
+                    item.put("name", name == null ? "" : name);
+                    item.put("bonded", device.getBondState() == BluetoothDevice.BOND_BONDED);
+                    notifyListeners("bluetoothDeviceFound", item);
+                } else if (BluetoothDevice.ACTION_BOND_STATE_CHANGED.equals(action)
+                        && device.getAddress().equals(pendingPairAddress)) {
+                    int state = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, BluetoothDevice.BOND_NONE);
+                    if (state == BluetoothDevice.BOND_BONDED) finishPair(true, null);
+                    else if (state == BluetoothDevice.BOND_NONE) finishPair(false, "Pairing was cancelled or refused by the TV.");
+                }
+            } catch (SecurityException ignored) { }
+        }
+    };
+
+    private void registerScanReceiver() {
+        if (scanReceiverRegistered) return;
+        IntentFilter filter = new IntentFilter(BluetoothDevice.ACTION_FOUND);
+        filter.addAction(BluetoothDevice.ACTION_NAME_CHANGED);
+        filter.addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED);
+        filter.addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED);
+        // These are broadcast by the Bluetooth stack, which is outside this app.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            getContext().registerReceiver(scanReceiver, filter, Context.RECEIVER_EXPORTED);
+        } else {
+            getContext().registerReceiver(scanReceiver, filter);
+        }
+        scanReceiverRegistered = true;
+    }
+
+    private boolean hasScanPermission() {
+        String alias = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? "scan" : "location";
+        return getPermissionState(alias) == com.getcapacitor.PermissionState.GRANTED;
+    }
+
+    private boolean locationEnabled() {
+        LocationManager manager = (LocationManager) getContext().getSystemService(Context.LOCATION_SERVICE);
+        return manager != null && (manager.isProviderEnabled(LocationManager.GPS_PROVIDER)
+            || manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER));
+    }
+
+    @PluginMethod
+    public void startScan(PluginCall call) {
+        if (!hasScanPermission()) {
+            String alias = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? "scan" : "location";
+            requestPermissionForAlias(alias, call, "scanPermissionCallback");
+            return;
+        }
+        scanInternal(call);
+    }
+
+    @PermissionCallback
+    private void scanPermissionCallback(PluginCall call) {
+        if (!hasScanPermission()) {
+            call.reject("Permission to scan for Bluetooth devices was denied.", "BLUETOOTH_PERMISSION_DENIED");
+            return;
+        }
+        scanInternal(call);
+    }
+
+    private void scanInternal(PluginCall call) {
+        BluetoothAdapter current = bluetoothAdapter();
+        if (current == null || !current.isEnabled()) {
+            call.reject("Bluetooth is turned off.", "BLUETOOTH_DISABLED");
+            return;
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && !locationEnabled()) {
+            call.reject("Turn on Location: this Android version needs it to find Bluetooth devices.", "LOCATION_DISABLED");
+            return;
+        }
+        try {
+            registerScanReceiver();
+            if (!current.isDiscovering() && !current.startDiscovery()) {
+                call.reject("Android could not start the Bluetooth scan.", "BLUETOOTH_SCAN_FAILED");
+                return;
+            }
+            call.resolve();
+        } catch (SecurityException exception) {
+            call.reject("Android denied the Bluetooth scan.", "BLUETOOTH_PERMISSION_DENIED", exception);
+        }
+    }
+
+    private void cancelScan() {
+        try {
+            BluetoothAdapter current = bluetoothAdapter();
+            if (current != null && current.isDiscovering()) current.cancelDiscovery();
+        } catch (SecurityException ignored) { }
+    }
+
+    @PluginMethod
+    public void stopScan(PluginCall call) {
+        cancelScan();
+        call.resolve();
+    }
+
+    /** Pairs with a discovered device; resolves once Android reports the bond. */
+    @PluginMethod
+    public void pair(PluginCall call) {
+        String address = call.getString("address");
+        if (address == null || !BluetoothAdapter.checkBluetoothAddress(address)) {
+            call.reject("Choose a valid Bluetooth device.", "INVALID_BLUETOOTH_ADDRESS");
+            return;
+        }
+        if (!hasBluetoothPermissions() || !hasScanPermission()) {
+            call.reject("Scan for devices first and allow the Bluetooth permissions.", "BLUETOOTH_PERMISSION_DENIED");
+            return;
+        }
+        try {
+            cancelScan();
+            BluetoothDevice device = bluetoothAdapter().getRemoteDevice(address);
+            if (device.getBondState() == BluetoothDevice.BOND_BONDED) {
+                call.resolve();
+                return;
+            }
+            finishPair(false, "Superseded by a newer pairing request.");
+            registerScanReceiver();
+            pendingPairCall = call;
+            pendingPairAddress = device.getAddress();
+            mainHandler.postDelayed(pairTimeout, PAIR_TIMEOUT_MS);
+            if (device.getBondState() != BluetoothDevice.BOND_BONDING && !device.createBond()) {
+                finishPair(false, "Android could not start pairing. Pair from the TV Bluetooth menu instead.");
+            }
+        } catch (SecurityException exception) {
+            call.reject("Android denied Bluetooth pairing.", "BLUETOOTH_PERMISSION_DENIED", exception);
+        }
+    }
+
+    private void finishPair(boolean success, String message) {
+        PluginCall call = pendingPairCall;
+        pendingPairCall = null;
+        pendingPairAddress = null;
+        mainHandler.removeCallbacks(pairTimeout);
+        if (call == null) return;
+        if (success) call.resolve();
+        else call.reject(message, "BLUETOOTH_PAIR_FAILED");
+    }
+
     @PluginMethod
     public void connect(PluginCall call) {
         String address = call.getString("address");
@@ -527,6 +695,7 @@ public class BluetoothHidPlugin extends Plugin {
                 call.reject("Pair the phone from the TV Bluetooth settings first.", "DEVICE_NOT_PAIRED");
                 return;
             }
+            cancelScan(); // discovery slows down or breaks a connection attempt
             // From here on we own this link: retry on drops until the user disconnects or the TV unpairs us.
             userDisconnected = false;
             lastDevice = device;
@@ -901,6 +1070,11 @@ public class BluetoothHidPlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
+        cancelScan();
+        if (scanReceiverRegistered) {
+            getContext().unregisterReceiver(scanReceiver);
+            scanReceiverRegistered = false;
+        }
         if (!RemoteConnectionService.isKeepingConnection()) {
             userDisconnected = true;
             mainHandler.removeCallbacksAndMessages(null);

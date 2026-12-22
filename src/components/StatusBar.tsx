@@ -9,6 +9,7 @@ interface StatusBarProps {
   tvName?: string;
   connectionLabel?: string;
   connected?: boolean;
+  linkState?: 'connected' | 'connecting' | 'disconnected';
   onOpenConnection?: () => void;
   onOpenSettings?: () => void;
 }
@@ -17,6 +18,7 @@ export function StatusBar({
   tvName = 'Demo mode',
   connectionLabel = 'Not connected to a TV',
   connected = false,
+  linkState = 'disconnected',
   onOpenConnection = () => undefined,
   onOpenSettings = () => undefined,
 }: StatusBarProps) {
@@ -45,7 +47,20 @@ export function StatusBar({
           <button type="button" aria-label="Check for updates" title="Check for updates" onClick={() => setUpdateOpen(true)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-light-primary/30 bg-light-primary/10 text-light-primary transition-colors hover:bg-light-primary/20 active:scale-95 dark:border-dark-primary/30 dark:bg-dark-primary/10 dark:text-dark-primary">
             <Icon name="download" size={18} />
           </button>
-          <IconButton icon="cast_connected" iconSize={18} label="Connect to a TV" onPress={onOpenConnection} className="h-10 w-10 shrink-0" />
+          <button
+            type="button"
+            aria-label={`Connect to a TV (${linkState})`}
+            title="Connect to a TV"
+            onClick={onOpenConnection}
+            className={cx(
+              'flex h-10 w-10 shrink-0 items-center justify-center rounded-md border transition-colors active:scale-95',
+              linkState === 'connected' && 'border-green-500 bg-green-500/15 text-green-500',
+              linkState === 'connecting' && 'conn-blink border-amber-500 bg-amber-500/15 text-amber-500',
+              linkState === 'disconnected' && 'conn-blink border-red-500 bg-red-500/15 text-red-500',
+            )}
+          >
+            <Icon name="connected_tv" size={20} />
+          </button>
           <IconButton icon="settings" iconSize={18} label="App settings" onPress={onOpenSettings} className="h-10 w-10 shrink-0" />
         </div>
       </div>

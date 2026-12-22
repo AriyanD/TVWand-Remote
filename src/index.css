@@ -249,3 +249,7 @@ button {
   padding-bottom: 3px;
 }
 
+/* Connection button: blinks until a TV is connected. */
+.conn-blink { animation: conn-blink 1.1s ease-in-out infinite; }
+@keyframes conn-blink { 50% { opacity: 0.3; } }
+
