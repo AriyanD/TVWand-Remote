@@ -22,12 +22,12 @@ interface MotionSettingsDialogProps {
 }
 
 type Tab = 'direction' | 'feel' | 'sensor';
-type Preset = Pick<MotionSettings, 'sensitivity' | 'deadZone' | 'smoothing' | 'horizontalDeadZone' | 'horizontalSmoothing'>;
+type Preset = Pick<MotionSettings, 'sensitivity' | 'deadZone' | 'smoothing' | 'horizontalDeadZone' | 'horizontalSmoothing' | 'precision'>;
 
 const presets: Array<{ label: string; description: string; values: Preset }> = [
-  { label: 'Precise', description: 'Slower movement with stronger filtering.', values: { sensitivity: 0.85, deadZone: 0.9, smoothing: 0.35, horizontalDeadZone: 0.9, horizontalSmoothing: 0.35 } },
-  { label: 'Balanced', description: 'A practical starting point for most phones.', values: { sensitivity: 1.6, deadZone: 0.5, smoothing: 0.6, horizontalDeadZone: 0.5, horizontalSmoothing: 0.6 } },
-  { label: 'Fast', description: 'Moves farther with smaller phone movements.', values: { sensitivity: 2.8, deadZone: 0.25, smoothing: 0.78, horizontalDeadZone: 0.25, horizontalSmoothing: 0.78 } },
+  { label: 'Precise', description: 'Slower movement with stronger filtering.', values: { sensitivity: 0.85, deadZone: 0.9, smoothing: 0.35, horizontalDeadZone: 0.9, horizontalSmoothing: 0.35, precision: 0.6 } },
+  { label: 'Balanced', description: 'A practical starting point for most phones.', values: { sensitivity: 1.6, deadZone: 0.5, smoothing: 0.6, horizontalDeadZone: 0.5, horizontalSmoothing: 0.6, precision: 0.3 } },
+  { label: 'Fast', description: 'Moves farther with smaller phone movements.', values: { sensitivity: 2.8, deadZone: 0.25, smoothing: 0.78, horizontalDeadZone: 0.25, horizontalSmoothing: 0.78, precision: 0 } },
 ];
 
 const aimOptions: Array<{ value: AimMode; label: string; hint: string }> = [
@@ -164,6 +164,10 @@ function DialogBody({ settings, onChange, onCalibrate, motionActive = false, cal
                 </div>
                 <div className={card}>
                   <p className={heading}>Steadiness</p>
+                  <div className="mt-2">
+                    <ToggleRow label="Hold to move" hint="Pointer moves only while you hold the pad. A quick tap clicks." checked={settings.holdToMove} onChange={(holdToMove) => update({ holdToMove })} />
+                  </div>
+                  <SliderRow label="Precision assist" display={settings.precision === 0 ? 'Off' : Math.round(settings.precision * 100) + '%'} min={0} max={1} step={0.05} value={settings.precision} onChange={(precision) => update({ precision })} hint="Slows and steadies small movements for aiming at small targets." />
                   <SliderRow label="Shake filter" display={settings.deadZone.toFixed(1) + '°/s'} min={0} max={3} step={0.1} value={settings.deadZone} onChange={(deadZone) => update({ deadZone })} hint="Ignores small hand tremors (up / down)." />
                   <SliderRow label="Stability" display={Math.round(settings.smoothing * 100) + '%'} min={0.1} max={0.9} step={0.05} value={settings.smoothing} onChange={(smoothing) => update({ smoothing })} hint="Higher responds faster; lower smooths more (up / down)." />
                   <SliderRow label="Horizontal shake filter" display={settings.horizontalDeadZone.toFixed(1) + '°/s'} min={0} max={3} step={0.1} value={settings.horizontalDeadZone} onChange={(horizontalDeadZone) => update({ horizontalDeadZone })} />
