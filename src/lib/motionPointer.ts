@@ -43,6 +43,10 @@ export interface MotionSettings {
   verticalScale: number;
   /** 0 = linear pointer speed, 1 = default curve, above 1 = stronger acceleration. */
   acceleration: number;
+  /** 0 = off. Slows and steadies the pointer during small movements (0..1). */
+  precision: number;
+  /** Move the pointer only while a finger is held on the pad. */
+  holdToMove: boolean;
 }
 
 export const DEFAULT_MOTION_SETTINGS: MotionSettings = {
@@ -60,6 +64,8 @@ export const DEFAULT_MOTION_SETTINGS: MotionSettings = {
   aimRotation: 0,
   verticalScale: 1,
   acceleration: 1,
+  precision: 0.3,
+  holdToMove: false,
 };
 
 export interface MotionDiagnostics {
@@ -87,6 +93,8 @@ const AUTO_BACK_FULL = 0.3;
 const MAX_DT = 0.05;
 const MIN_DT = 0.001;
 const ACCEL_REF_SPEED = 120;
+const PRECISION_LOW = 3;
+const PRECISION_HIGH = 40;
 const CLICK_COOLDOWN_MS = 140;
 const CLICK_UNDO_MS = 90;
 
@@ -114,6 +122,7 @@ export class MotionPointer {
   private smoothH = 0;
   private smoothV = 0;
   private holding = false;
+  private engagedFrom = Infinity;
   private cooldownUntil = 0;
   private history: Array<{ t: number; dx: number; dy: number }> = [];
   private frames: Partial<Record<Frame, Vec3>> = {};
@@ -169,6 +178,15 @@ export class MotionPointer {
     this.history = [];
     this.tap = { dx: 0, dy: 0 };
     this.cooldownUntil = performance.now() + 250;
+  }
+
+  /** Hold-to-move: allow movement after `delayMs`, so a quick tap never moves the pointer. */
+  engage(delayMs: number, now = performance.now()): void {
+    this.engagedFrom = now + delayMs;
+  }
+
+  disengage(): void {
+    this.engagedFrom = Infinity;
   }
 
   freeze(now = performance.now()): void {
@@ -248,8 +266,11 @@ export class MotionPointer {
     const filteredV = softDeadZone(v, s.deadZone);
     const smoothH = Math.min(0.95, Math.max(0.05, s.horizontalSmoothing));
     const smoothV = Math.min(0.95, Math.max(0.05, s.smoothing));
-    this.smoothH = this.smoothH * (1 - smoothH) + filteredH * smoothH;
-    this.smoothV = this.smoothV * (1 - smoothV) + filteredV * smoothV;
+    const precision = clamp(s.precision, 0, 1);
+    const slowness = (rateNow: number) => precision * (1 - smoothStep(PRECISION_LOW, PRECISION_HIGH, rateNow));
+    const steady = 1 - 0.6 * slowness(Math.hypot(filteredH, filteredV));
+    this.smoothH = this.smoothH * (1 - smoothH * steady) + filteredH * smoothH * steady;
+    this.smoothV = this.smoothV * (1 - smoothV * steady) + filteredV * smoothV * steady;
 
     if (this.holding || t < this.cooldownUntil) return true;
 
@@ -257,17 +278,19 @@ export class MotionPointer {
     const x = Math.min(1, speed / ACCEL_REF_SPEED);
     // acceleration = 1 preserves the original 0.6x..1.6x curve; 0 is perfectly linear.
     const accel = clamp(s.acceleration, 0, 1.5);
-    const gain = 1 - 0.4 * accel + accel * (x * x * (3 - 2 * x));
+    const gain = (1 - 0.4 * accel + accel * (x * x * (3 - 2 * x))) * (1 - 0.6 * slowness(speed));
     const scale = 12 * s.sensitivity * gain * dt;
     const dx = (s.invertX ? -1 : 1) * this.smoothH * scale * s.horizontalScale;
     const dy = (s.invertY ? 1 : -1) * this.smoothV * scale * s.verticalScale;
     if (dx === 0 && dy === 0) return true;
 
-    this.history.push({ t, dx, dy });
+    const send = !this.muted && (!s.holdToMove || t >= this.engagedFrom);
+    // Only movement that reached the TV may be undone by freeze().
+    if (send) this.history.push({ t, dx, dy });
     while (this.history.length && t - this.history[0].t > 250) this.history.shift();
     this.tap.dx += dx;
     this.tap.dy += dy;
-    if (!this.muted) this.emit(dx, dy);
+    if (send) this.emit(dx, dy);
     return true;
   }
 
@@ -390,6 +413,8 @@ export function loadMotionSettings(): MotionSettings {
       aimRotation: clamp(finite(value.aimRotation, d.aimRotation), -45, 45),
       verticalScale: clamp(Number(value.verticalScale) || d.verticalScale, 0.25, 3),
       acceleration: clamp(finite(value.acceleration, d.acceleration), 0, 1.5),
+      precision: clamp(finite(value.precision, d.precision), 0, 1),
+      holdToMove: Boolean(value.holdToMove),
     };
   } catch {
     return { ...DEFAULT_MOTION_SETTINGS };
